@@ -1,16 +1,10 @@
 "use client"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Skeleton } from "@/components/ui/skeleton"
 
+import { Person, dayKey, dayLabel } from "../core/studio"
 import { useState, useEffect } from "react"
-import { 
-  Dialog, DialogContent, DialogHeader, DialogTitle, 
-  DialogDescription, DialogFooter, DialogClose 
-} from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
-import { Badge } from "@/components/ui/badge"
-import { Calendar, Clock, User, FileText, CheckCircle2 } from "lucide-react"
+import { Calendar, Clock, Users, Signal, Circle, CheckCircle2, MessageSquare, Layers } from "lucide-react"
 import supabase from '@/utils/supabase'
 import { TaskComments } from "./task-comments"
 
@@ -23,45 +17,12 @@ interface TaskDetailModalProps {
   currentUser?: any
 }
 
-const priorityColors: Record<string, string> = {
-  high:   "bg-red-50 text-red-600 border-red-100 dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/50",
-  medium: "bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/50",
-  low:    "bg-slate-50 text-slate-500 border-slate-100 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
-}
-
-function avatarColor(name: string) {
-  const colors = [
-    'bg-blue-500', 'bg-violet-500', 'bg-emerald-500',
-    'bg-amber-500', 'bg-rose-500', 'bg-cyan-500', 'bg-pink-500',
-  ]
-  let hash = 0
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash)
-  return colors[Math.abs(hash) % colors.length]
-}
-
-function UserAvatar({ name, avatarUrl, size = 'sm', isLoading = false }: { name: string; avatarUrl?: string; size?: 'sm' | 'md' | 'lg'; isLoading?: boolean }) {
-  let szClass = 'h-8 w-8 text-xs'
-  if (size === 'sm') szClass = 'h-6 w-6 text-[10px]'
-  if (size === 'lg') szClass = 'h-10 w-10 text-sm'
-  
-  const initials = name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?'
-  
-  return (
-    <Avatar className={`${szClass} shrink-0 ring-2 ring-white dark:ring-slate-900`}>
-      <AvatarImage src={avatarUrl || undefined} alt={name || "User"} referrerPolicy="no-referrer" className="object-cover" />
-      <AvatarFallback className={avatarUrl || isLoading ? "bg-slate-100 dark:bg-slate-800" : `${avatarColor(name || "")} text-white font-medium`}>
-        {avatarUrl || isLoading ? <Skeleton className="h-full w-full rounded-full" /> : initials}
-      </AvatarFallback>
-    </Avatar>
-  )
+export function TaskPriority({value = "medium"}: {value?: string}) {
+  return <span className="studio-priority" data-priority={value}><Signal size={13}/>{value}</span>
 }
 
 export function TaskDetailModal({ task, isOpen, onClose, onComplete, onUpdateTask, currentUser }: TaskDetailModalProps) {
   const [userMap, setUserMap] = useState<Record<string, {name: string; avatarUrl?: string}>>({})
-  const [isLoadingUsers, setIsLoadingUsers] = useState(true)
-  const [replyText, setReplyText] = useState("")
-  const [isSubmittingReply, setIsSubmittingReply] = useState(false)
-
   useEffect(() => {
     if (!isOpen || !task) return
     const fetchUsers = async () => {
@@ -77,143 +38,71 @@ export function TaskDetailModal({ task, isOpen, onClose, onComplete, onUpdateTas
         }
       } catch (err) {
         console.error("Failed to fetch users:", err)
-      } finally {
-        setIsLoadingUsers(false)
       }
     }
     fetchUsers()
   }, [isOpen, task])
 
   if (!task) return null
-
-  const isCompleted = task.status === 'completed'
-  const isAssigner = currentUser && task.user_id === currentUser.id
-  const isAssignee = currentUser && task.task_assignees?.some((a: any) => a.user_id === currentUser.id && a.status === 'accepted')
-  const canInteract = Boolean((isAssigner || isAssignee) && onUpdateTask)
-  const completedByName = task.completed_by_name || (task.completed_by_id ? userMap[task.completed_by_id]?.name : null)
-
-  const handleSubmitNoteOrReply = async () => {
-    if (!replyText.trim() || !onUpdateTask) return
-    setIsSubmittingReply(true)
-    try {
-      const updateField = task.completion_note ? { completion_reply: replyText } : { completion_note: replyText }
-      await onUpdateTask(task.id, updateField)
-      // Task will be updated via optimistic UI in the parent
-      setReplyText("")
-    } catch (err) {
-      console.error("Failed to submit note or reply", err)
-    } finally {
-      setIsSubmittingReply(false)
-    }
-  }
+  const finished = task.status === "completed"
+  const status = finished ? "Done" : task.status === "in-progress" ? "In progress" : "To do"
+  const due = dayKey(task.due_date)
+  const steps = task.subtasks || []
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader className="mb-2">
-          <div className="flex items-center gap-2 mb-2">
-            <Badge variant="outline" className={`uppercase tracking-wider px-2 py-0 border ${priorityColors[task.priority] ?? priorityColors.medium}`}>
-              {task.priority} Priority
-            </Badge>
-            {task.category && (
-              <Badge variant="outline" className="uppercase tracking-wider px-2 py-0 border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50">
-                {task.category}
-              </Badge>
-            )}
-            {isCompleted && (
-              <Badge variant="outline" className="bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/50 uppercase tracking-wider px-2 py-0">
-                Completed
-              </Badge>
-            )}
-          </div>
-          <DialogTitle className="text-xl font-bold leading-tight mt-1 text-slate-900 dark:text-white">
-            {task.title}
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-6 my-2">
-          {/* Details Row */}
-          <div className="flex flex-wrap items-center gap-6 text-sm text-slate-500 dark:text-slate-400">
-            {task.due_date && (
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-slate-400" />
-                <span>Due {new Date(task.due_date).toLocaleDateString()}</span>
-              </div>
-            )}
-            {task.time_spent_minutes !== undefined && task.time_spent_minutes > 0 && (
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-slate-400" />
-                <span>{task.time_spent_minutes}m spent</span>
-              </div>
-            )}
-          </div>
-
-          {/* Assignees */}
-          {task.task_assignees && task.task_assignees.length > 0 && (
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Assignees</h4>
-              <div className="flex flex-wrap gap-2">
-                {task.task_assignees.map((a: any) => (
-                  <div 
-                    key={a.id} 
-                    className={`flex items-center gap-2 px-2.5 py-1 rounded-full border text-sm ${
-                      a.status === 'accepted' ? 'bg-slate-50 border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300' :
-                      a.status === 'pending' ? 'bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-400' :
-                      'bg-red-50 border-red-200 text-red-600 line-through opacity-70 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400'
-                    }`}
-                  >
-                    <UserAvatar name={a.user_name} avatarUrl={a.user_id === currentUser?.id ? currentUser?.avatar : userMap[a.user_id]?.avatarUrl} size="sm" isLoading={isLoadingUsers} />
-                    <span className="font-medium">{a.user_name}</span>
-                    {a.status === 'pending' && <span className="text-[10px] uppercase tracking-wide opacity-70 ml-1">(Pending)</span>}
+    <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
+      <DialogContent className="studio-detail">
+        <header className="flex items-center gap-2 border-b px-5 py-4 text-sm text-muted-foreground sm:px-7">
+          <Layers size={16}/> Task details
+          <span aria-hidden>/</span>
+          <span className="flex items-center gap-1.5 font-medium text-foreground">
+            {finished ? <CheckCircle2 size={15} className="text-emerald-600"/> : <Circle size={14}/>}
+            {status}
+          </span>
+          <DialogDescription className="sr-only">Task properties, subtasks and comments</DialogDescription>
+        </header>
+        <div className="studio-detail-body">
+          <section className="studio-info">
+            <DialogTitle className="text-2xl font-semibold leading-tight tracking-[-0.035em]">{task.title}</DialogTitle>
+            <dl className="my-6 grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-4 text-sm">
+              <dt><Users/>Assignees</dt>
+              <dd className="grid gap-2">
+                {task.task_assignees?.length ? task.task_assignees.map((a:any) => (
+                  <div key={a.id || a.user_id} className="flex items-center gap-2">
+                    <Person name={a.user_name || "User"} src={a.user_id === currentUser?.id ? currentUser.avatar : userMap[a.user_id]?.avatarUrl}/>
+                    <span className={a.status === "declined" ? "line-through" : ""}>{a.user_name}{a.status !== "accepted" && <small> ({a.status})</small>}</span>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Description */}
-          {task.description && (
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Description</h4>
-              <div className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed bg-slate-50 dark:bg-slate-900 rounded-lg p-4 border border-slate-100 dark:border-slate-800">
-                {task.description}
-              </div>
-            </div>
-          )}
-          
-          {/* Subtasks */}
-          {task.subtasks && task.subtasks.length > 0 && (
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Subtasks</h4>
-              <div className="space-y-2">
-                {task.subtasks.map((st: any) => (
-                  <div key={st.id} className="flex items-start gap-3">
-                    <CheckCircle2 className={`h-4 w-4 mt-0.5 shrink-0 ${st.completed ? 'text-emerald-500' : 'text-slate-300 dark:text-slate-600'}`} />
-                    <span className={`text-sm ${st.completed ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-300'}`}>
-                      {st.title}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Task Conversation & Attachments */}
-          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Activity & Comments</h4>
-            <TaskComments taskId={task.id} currentUser={currentUser} />
-          </div>
+                )) : task.assignee || "Unassigned"}
+              </dd>
+              <dt><Calendar/>Due date</dt><dd>{due ? dayLabel(due) : "No due date"}</dd>
+              <dt><Signal/>Priority</dt><dd><TaskPriority value={task.priority}/></dd>
+              {task.category && <><dt><Layers/>Category</dt><dd>{task.category}</dd></>}
+              {task.time_spent_minutes > 0 && <><dt><Clock/>Time spent</dt><dd>{task.time_spent_minutes} min</dd></>}
+            </dl>
+            {task.description && <div className="border-t pt-5">
+              <h3 className="text-sm font-semibold">Description</h3>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{task.description}</p>
+            </div>}
+            {!!steps.length && <div className="mt-6 space-y-3 border-t pt-5 text-sm">
+              <h3 className="font-semibold">Subtasks <span className="ml-1 font-normal text-muted-foreground">{steps.filter((st:any) => st.completed).length}/{steps.length}</span></h3>
+              {steps.map((st:any) => <div className="flex gap-2" key={st.id}>
+                {st.completed ? <CheckCircle2 className="size-4 shrink-0 text-emerald-600"/> : <Circle className="size-4 shrink-0 text-muted-foreground"/>}
+                <span className={st.completed ? "text-muted-foreground line-through" : ""}>{st.title}</span>
+              </div>)}
+            </div>}
+            {finished && task.completion_note && <p className="mt-5 whitespace-pre-wrap border-t pt-5 text-sm"><strong className="mb-2 block">Completion note</strong>{task.completion_note}</p>}
+          </section>
+          <section className="studio-discussion">
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><MessageSquare size={16}/>Activity &amp; comments</h3>
+            <TaskComments key={task.id} taskId={task.id} currentUser={currentUser}/>
+          </section>
         </div>
-
-        <DialogFooter className="mt-6 flex gap-2 sm:justify-end">
+        <footer className="flex justify-end gap-2 border-t px-5 py-3 sm:px-7">
           <Button variant="outline" onClick={onClose}>Close</Button>
-          {!isCompleted && onComplete && (
-            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => onComplete(task.id)}>
-              <CheckCircle2 className="h-4 w-4 mr-2" />
-              Mark Complete
-            </Button>
-          )}
-        </DialogFooter>
+          {!finished && onComplete && <Button className="gap-2 bg-foreground text-background hover:bg-foreground/85" onClick={() => onComplete(task.id)}>
+            <CheckCircle2 size={16}/>Mark complete
+          </Button>}
+        </footer>
       </DialogContent>
     </Dialog>
   )

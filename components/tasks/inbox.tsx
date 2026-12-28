@@ -1,52 +1,79 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { CheckCircle2, Bell, Clock, FileText } from "lucide-react"
-import { Card } from "@/components/ui/card"
+import { ArrowLeft, CheckSquare, Square, Inbox as Tray, Calendar, Flag, Layers } from "lucide-react"
+import { Person, dayLabel, dayKey, localKey } from "@/components/core/studio"
+import { TaskComments } from "./task-comments"
+import { Button } from "@/components/ui/button"
 import supabase from "@/utils/supabase"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Skeleton } from "@/components/ui/skeleton"
-
-function avatarColor(name: string) {
-  const colors = ['bg-blue-500', 'bg-violet-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-cyan-500', 'bg-pink-500']
-  let hash = 0
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash)
-  return colors[Math.abs(hash) % colors.length]
-}
-
-function formatTimeAgo(dateString: string) {
-  if (!dateString) return ''
-  const date = new Date(dateString)
-  const now = new Date()
-  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000)
-  
-  if (diffInSeconds < 60) return 'Just now'
-  const diffInMinutes = Math.floor(diffInSeconds / 60)
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`
-  const diffInHours = Math.floor(diffInMinutes / 60)
-  if (diffInHours < 24) return `${diffInHours}h ago`
-  const diffInDays = Math.floor(diffInHours / 24)
-  if (diffInDays < 7) return `${diffInDays}d ago`
-  
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined })
-}
 
 interface InboxProps {
+  loadingTasks?: boolean
   tasks: any[]
   user: any
-  onUpdateTask: (taskId: string, updates: any) => Promise<void> | void
+  readKeys: string[]
   onViewTask: (task: any) => void
 }
 
-export function Inbox({ tasks, user, onUpdateTask, onViewTask }: InboxProps) {
+function InboxPreview({ rows }: { rows: number }) {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading notifications</span>
+      <div aria-hidden="true" className="inbox-preview grid md:grid-cols-[43%_minmax(0,1fr)]">
+        <div className="py-3 md:border-r md:pr-3">
+          {Array.from({ length: Math.min(rows, 6) }, (_, index) => (
+            <div key={index} className={index === 0
+              ? "flex items-center gap-3 rounded-lg bg-foreground/[.04] px-3 py-4"
+              : "flex items-center gap-3 border-b px-3 py-4"}>
+              <span className="size-8 shrink-0 rounded-full bg-foreground/10"/>
+              <div className="flex-1 space-y-3 py-1">
+                <div className="flex items-center justify-between">
+                  <span className="h-3 w-[52%] rounded bg-foreground/10"/>
+                  <span className="h-2 w-12 rounded bg-foreground/[.07]"/>
+                </div>
+                <span className="block h-3 rounded bg-foreground/[.07]" style={{width: ["68%", "44%", "58%"][index % 3]}}/>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden py-6 pl-7 md:block">
+          <div className="flex items-center gap-3">
+            <span className="size-8 rounded-full bg-foreground/10"/>
+            <div className="space-y-2">
+              <div className="h-3 w-28 rounded bg-foreground/10"/>
+              <div className="h-2 w-20 rounded bg-foreground/[.07]"/>
+            </div>
+          </div>
+          <div className="mb-3 mt-7 h-6 w-2/3 rounded bg-foreground/10"/>
+          <div className="h-3 w-1/2 rounded bg-foreground/[.07]"/>
+          <div className="my-6 flex gap-3 rounded-lg border p-4">
+            <span className="size-4 rounded border-2"/>
+            <div className="flex-1 space-y-4">
+              <div className="h-4 w-3/5 rounded bg-foreground/10"/>
+              <div className="flex gap-4">
+                <span className="h-3 w-20 rounded bg-foreground/[.07]"/>
+                <span className="h-3 w-14 rounded bg-foreground/[.07]"/>
+              </div>
+            </div>
+          </div>
+          <div className="h-3 w-5/6 rounded bg-foreground/[.07]"/>
+          <div className="mt-3 h-3 w-2/3 rounded bg-foreground/[.07]"/>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Inbox({ tasks, user, readKeys, onViewTask, loadingTasks = false }: InboxProps) {
+  const [readOnEntry] = useState(() => new Set(readKeys))
   const [userMap, setUserMap] = useState<Record<string, {name: string; avatarUrl?: string}>>({})
   const [isLoadingUsers, setIsLoadingUsers] = useState(true)
 
   useEffect(() => {
     const fetchUsers = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) return
       try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!session) return
         const res = await fetch('/api/users', {
           headers: { Authorization: `Bearer ${session.access_token}` }
         })
@@ -106,145 +133,75 @@ export function Inbox({ tasks, user, onUpdateTask, onViewTask }: InboxProps) {
     return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
   });
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case 'high': return 'text-rose-600 bg-rose-50 border-rose-200'
-      case 'medium': return 'text-amber-600 bg-amber-50 border-amber-200'
-      case 'low': return 'text-blue-600 bg-blue-50 border-blue-200'
-      default: return 'text-slate-600 bg-slate-50 border-slate-200'
-    }
-  }
+  const [filter, setFilter] = useState("All")
+  const today = localKey(new Date())
+  const due = notifications.filter(n => n.type === "assigned" && dayKey(n.task.due_date) === today)
+  const visible = filter === "All" ? notifications : filter === "Due" ? due :
+    notifications.filter(n => n.type === (filter === "Assignments" ? "assigned" : "completed"))
 
+  const [selected,setSelected] = useState("")
+  const [reply,setReply] = useState(false)
+  const current = visible.find(n=>n.key===selected) || visible[0]
+  const actor = (n:typeof notifications[number]) => userMap[n.actorId || ""] || {name:n.fallbackActorName, avatarUrl:undefined}
+  const subject = (n:typeof notifications[number]) => n.type==="assigned" ? "Assigned a task to you" : "Completed a task"
+  const time = (ts?:string) => ts ? new Date(ts).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}) : ""
+  const task = current?.task
   return (
-    <div className="h-full overflow-y-auto bg-[#f7f9fc] dark:bg-slate-950 p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">Notifications</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-white flex items-center gap-2">
-              <Bell className="h-6 w-6 text-slate-950 dark:text-white" />
-              Inbox
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">Updates and alerts that need your attention.</p>
-          </div>
+    <div className="studio-page">
+      <div className="studio-wrap">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
+          <div><h1>Inbox</h1><p className="mt-1 text-muted-foreground">Task notifications{!loadingTasks && <> &middot; {visible.filter(n=>!readOnEntry.has(n.key)).length} new</>}</p></div>
+          <select aria-label="Filter notifications" className="rounded-md border bg-card px-3 py-2 text-sm" value={filter} onChange={e=>{setFilter(e.target.value);setSelected("");setReply(false)}}>
+            <option value="All">All notifications</option><option>Assignments</option><option>Completions</option><option value="Due">Due today ({due.length})</option>
+          </select>
         </div>
-
-        {notifications.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-16 text-center shadow-sm flex flex-col items-center justify-center">
-            <div className="relative h-48 w-48 mb-8">
-              <div className="absolute inset-0 bg-emerald-500/10 dark:bg-emerald-500/20 rounded-full blur-3xl animate-pulse"></div>
-              <svg viewBox="0 0 200 200" className="w-full h-full relative z-10" xmlns="http://www.w3.org/2000/svg">
-                <style>
-                  {`
-                    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-                    @keyframes dash { 0% { stroke-dasharray: 0 100; opacity: 0; } 30% { stroke-dasharray: 100 100; opacity: 1; } 100% { stroke-dasharray: 100 100; opacity: 1; } }
-                    .anim-float { animation: float 6s ease-in-out infinite; }
-                    .anim-dash { animation: dash 4s ease-in-out infinite; }
-                  `}
-                </style>
-                <g className="anim-float">
-                  <rect x="50" y="70" width="100" height="70" rx="12" fill="currentColor" className="text-white dark:text-slate-800 drop-shadow-xl" />
-                  <rect x="52" y="72" width="96" height="66" rx="10" fill="none" stroke="currentColor" className="text-slate-100 dark:text-slate-700" strokeWidth="2" />
-                  <path d="M50 85 L100 115 L150 85" stroke="currentColor" className="text-slate-100 dark:text-slate-700" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                  <circle cx="100" cy="110" r="20" fill="currentColor" className="text-emerald-500 drop-shadow-md" />
-                  <path d="M92 110L98 116L110 104" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" className="anim-dash" />
-                </g>
-                <path d="M160 40 L163 48 L171 51 L163 54 L160 62 L157 54 L149 51 L157 48 Z" fill="currentColor" className="text-emerald-400 animate-pulse" />
-                <path d="M40 140 L42 145 L47 147 L42 149 L40 154 L38 149 L33 147 L38 145 Z" fill="currentColor" className="text-blue-400 animate-pulse" style={{ animationDelay: '1.2s' }} />
-              </svg>
+        {loadingTasks || (isLoadingUsers && visible.length > 0) ? <InboxPreview rows={loadingTasks ? 5 : visible.length}/> :
+          !current ? <div className="studio-empty"><Tray size={32}/><h2 className="text-xl">{notifications.length ? "No matching notifications" : "Your inbox is clear"}</h2>
+            <p>{notifications.length ? "Choose another filter to see more updates." : "Assignments and completed tasks will appear here."}</p>
+          </div> :
+          <div className="grid md:grid-cols-[43%_minmax(0,1fr)]">
+            <div className={"py-3 md:border-r md:pr-3 "+(selected?"hidden md:block":"")}>
+              {visible.map(n=>{
+                const person=actor(n)
+                return <button key={n.key} aria-pressed={n.key===current.key} onClick={()=>{setSelected(n.key);setReply(false)}}
+                  className="flex w-full items-center gap-3 border-b px-3 py-4 text-left hover:bg-muted/60 aria-pressed:rounded-lg aria-pressed:border-transparent aria-pressed:bg-black/[.05] dark:aria-pressed:bg-white/10">
+                  <Person name={person.name} src={person.avatarUrl}/>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="flex items-center gap-2 text-sm font-semibold">
+                        {!readOnEntry.has(n.key) && <span className="size-2 rounded-full bg-[#258057]" aria-label="New"/>}
+                        {subject(n)}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{dayKey(n.timestamp)===today ? time(n.timestamp) : dayLabel(dayKey(n.timestamp))}</span>
+                    </span>
+                    <span className="mt-1 block truncate text-sm text-muted-foreground">{n.task.title}</span>
+                  </span>
+                </button>
+              })}
             </div>
-            <h3 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">Inbox Zero</h3>
-            <p className="text-slate-500 dark:text-slate-400 max-w-sm mx-auto text-base leading-relaxed">
-              You're all caught up! There are no new notifications or alerts right now.
-            </p>
-          </div>
-        ) : isLoadingUsers ? (
-          <div className="flex flex-col border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-sm">
-            {[1, 2, 3].slice(0, notifications.length || 3).map((_, i) => (
-              <div key={i} className="flex gap-3 p-4 border-b border-slate-100 dark:border-slate-800/50 last:border-0">
-                <Skeleton className="h-8 w-8 rounded-full shrink-0" />
-                <div className="flex-1 space-y-3 py-1">
-                  <Skeleton className="h-4 w-48" />
-                  <div className="flex flex-col gap-2 p-3 rounded-md border border-slate-100 dark:border-slate-800">
-                    <Skeleton className="h-4 w-32" />
-                    <div className="flex gap-2 mt-1">
-                      <Skeleton className="h-3 w-12" />
-                      <Skeleton className="h-3 w-16" />
-                    </div>
-                  </div>
-                </div>
+            <article className={"min-w-0 py-6 md:pl-7 "+(selected?"":"hidden md:block")}>
+              <button className="mb-5 flex items-center gap-2 text-sm md:hidden" onClick={()=>{setSelected("");setReply(false)}}><ArrowLeft size={16}/>All updates</button>
+              <div className="flex items-center gap-3 text-sm"><Person name={actor(current).name} src={actor(current).avatarUrl}/>
+                <div><b>{actor(current).name}</b><p className="text-xs text-muted-foreground">{dayLabel(dayKey(current.timestamp))} {time(current.timestamp)}</p></div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-sm">
-            {notifications.map((notification) => {
-              const { task } = notification
-              const actor = notification.actorId === user?.id
-                ? { name: user.name, avatarUrl: user.avatar }
-                : notification.actorId
-                  ? userMap[notification.actorId]
-                  : undefined
-              const actorName = actor?.name || notification.fallbackActorName
-              const actorAvatar = actor?.avatarUrl
-              const initials = actorName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
-              
-              return (
-                <div key={notification.key} onClick={() => onViewTask(task)} className="flex gap-3 p-4 border-b border-slate-100 dark:border-slate-800/50 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors cursor-pointer">
-                  <Avatar className="h-8 w-8 shrink-0 ring-1 ring-slate-100 dark:ring-slate-800">
-                    <AvatarImage src={actorAvatar || undefined} alt={actorName} referrerPolicy="no-referrer" className="object-cover" />
-                    <AvatarFallback className={actorAvatar ? "bg-slate-100 dark:bg-slate-800" : `${avatarColor(actorName)} text-white text-[10px] font-medium`}>
-                      {actorAvatar ? <Skeleton className="h-full w-full rounded-full" /> : initials}
-                    </AvatarFallback>
-                  </Avatar>
-                  
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm text-slate-700 dark:text-slate-300 mb-2 leading-tight mt-1 flex items-center justify-between">
-                      <div>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">{actorName}</span>{" "}
-                        {notification.type === 'completed' ? 'completed your task' : 'assigned you a task'}
-                      </div>
-                      {notification.timestamp && (
-                        <span className="text-xs text-slate-400 font-normal shrink-0 ml-4">
-                          {formatTimeAgo(notification.timestamp)}
-                        </span>
-                      )}
-                    </div>
-                    
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-3 bg-white dark:bg-slate-900/50 flex flex-col gap-2">
-                      <div className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-slate-400" />
-                        <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{task.title}</h3>
-                      </div>
-                      
-                      <div className="flex flex-wrap items-center gap-2 pl-6">
-                        {notification.type === 'completed' && (
-                          <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-1.5 py-0.5 rounded uppercase tracking-wider">
-                            completed
-                          </span>
-                        )}
-                        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded uppercase tracking-wider">
-                          {task.priority}
-                        </span>
-                        {task.category && (
-                          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
-                            {task.category}
-                          </span>
-                        )}
-                        {task.due_date && (
-                          <span className="flex items-center gap-1 text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
-                            <Clock className="h-3 w-3" />
-                            {new Date(task.due_date).toLocaleDateString()}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
+              <h2 className="mb-2 mt-6 text-2xl">{subject(current)}</h2>
+              <p className="text-sm">{actor(current).name} {current.type==="assigned"?"assigned you a task.":"completed your task."}</p>
+              <button className="my-5 w-full rounded-lg border p-4 text-left hover:bg-muted/50" onClick={()=>onViewTask(task)}>
+                <span className="flex items-center gap-3 font-semibold">{current.type==="completed"?<CheckSquare size={18}/>:<Square size={18}/>}<span className="truncate">{task.title}</span></span>
+                <span className="mt-3 flex flex-wrap gap-4 text-xs">
+                  {task.due_date && <span className="flex items-center gap-2"><Calendar size={15}/>Due {dayLabel(dayKey(task.due_date))}</span>}
+                  <span className="flex items-center gap-2 capitalize"><Flag size={15}/>{task.priority}</span>
+                  {task.category && <span className="flex items-center gap-2"><Layers size={15}/>{task.category}</span>}
+                </span>
+              </button>
+              <p className="whitespace-pre-wrap break-words text-sm leading-6">{task.completion_note || task.description}</p>
+              <div className="mt-6 flex gap-3">
+                <Button onClick={()=>onViewTask(task)}>View task</Button>
+                <Button variant="outline" aria-expanded={reply} onClick={()=>setReply(!reply)}>{reply?"Hide replies":"Reply"}</Button>
+              </div>
+              {reply && <div className="mt-5"><TaskComments key={task.id} taskId={task.id} currentUser={user}/></div>}
+            </article>
+          </div>}
       </div>
     </div>
   )

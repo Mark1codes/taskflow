@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useRef, useEffect, useCallback } from "react"
+import { StudioArt } from "../core/studio-art"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -84,117 +85,23 @@ function TaskCreateCard({ taskData, onConfirm, onCancel }: { taskData: any; onCo
 }
 
 function AIOnboardingScreen({ onComplete }: { onComplete: () => void }) {
-  return (
-    <div className="h-full flex flex-col items-center justify-center bg-white p-6 overflow-y-auto">
-      <div className="max-w-2xl w-full mx-auto text-center space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-        
-        {/* Animated Illustration Container */}
-        <div className="relative h-64 w-64 mx-auto">
-          <div className="absolute inset-0 bg-blue-500/10 dark:bg-blue-500/20 rounded-full blur-3xl animate-pulse"></div>
-          <svg viewBox="0 0 200 200" className="w-full h-full relative z-10" xmlns="http://www.w3.org/2000/svg">
-            <style>
-              {`
-                @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
-                @keyframes float-delay { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
-                @keyframes pulse-ring { 0% { transform: scale(0.8); opacity: 0; } 50% { opacity: 0.5; } 100% { transform: scale(1.3); opacity: 0; } }
-                .anim-float { animation: float 6s ease-in-out infinite; }
-                .anim-float-delay { animation: float-delay 6s ease-in-out infinite; animation-delay: 2s; }
-                .anim-pulse-ring { animation: pulse-ring 3s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
-              `}
-            </style>
-            
-            {/* Background elements */}
-            <circle cx="100" cy="100" r="45" fill="none" stroke="currentColor" className="text-blue-200 dark:text-blue-900" strokeWidth="1" strokeDasharray="4 4" />
-            <circle cx="100" cy="100" r="65" fill="none" stroke="currentColor" className="text-slate-200 dark:text-slate-800" strokeWidth="1" strokeDasharray="2 6" />
-            
-            {/* Pulsing ring */}
-            <circle cx="100" cy="100" r="30" fill="none" stroke="currentColor" className="text-blue-400 anim-pulse-ring" strokeWidth="2" />
-            
-            <g className="anim-float">
-              {/* Central AI Node */}
-              <circle cx="100" cy="100" r="28" fill="currentColor" className="text-white dark:text-slate-800 drop-shadow-xl" />
-              <circle cx="100" cy="100" r="26" fill="none" stroke="currentColor" className="text-blue-100 dark:text-blue-900/50" strokeWidth="2" />
-              <path d="M92 90h16v10H92z" fill="currentColor" className="text-blue-500" />
-              <path d="M85 105h30v4H85z" fill="currentColor" className="text-blue-400" />
-              <circle cx="95" cy="95" r="2" fill="white" />
-              <circle cx="105" cy="95" r="2" fill="white" />
-            </g>
-
-            <g className="anim-float-delay">
-              {/* Floating Task / File Cards */}
-              <rect x="30" y="50" width="40" height="30" rx="6" fill="currentColor" className="text-white dark:text-slate-800 drop-shadow-md" />
-              <rect x="34" y="56" width="20" height="4" rx="2" fill="currentColor" className="text-blue-400" />
-              <rect x="34" y="64" width="30" height="4" rx="2" fill="currentColor" className="text-slate-200 dark:text-slate-600" />
-              
-              <rect x="135" y="115" width="40" height="30" rx="6" fill="currentColor" className="text-white dark:text-slate-800 drop-shadow-md" />
-              <rect x="139" y="121" width="15" height="4" rx="2" fill="currentColor" className="text-emerald-400" />
-              <rect x="139" y="129" width="32" height="4" rx="2" fill="currentColor" className="text-slate-200 dark:text-slate-600" />
-            </g>
-
-            {/* Connecting lines */}
-            <path d="M65 75 L80 85" stroke="currentColor" className="text-blue-200 dark:text-blue-800" strokeWidth="2" strokeDasharray="3 3" />
-            <path d="M135 125 L115 110" stroke="currentColor" className="text-blue-200 dark:text-blue-800" strokeWidth="2" strokeDasharray="3 3" />
-            
-            {/* Sparkles */}
-            <path d="M150 40 L153 48 L161 51 L153 54 L150 62 L147 54 L139 51 L147 48 Z" fill="currentColor" className="text-amber-400 animate-pulse" />
-            <path d="M40 140 L42 145 L47 147 L42 149 L40 154 L38 149 L33 147 L38 145 Z" fill="currentColor" className="text-blue-400 animate-pulse" style={{ animationDelay: '1.2s' }} />
-          </svg>
+  return <div className="studio-page">
+    <div className="studio-wrap">
+      <h1 className="border-b pb-6">AI Assistant</h1>
+      <div className="mx-auto grid max-w-4xl items-center gap-8 py-10 md:grid-cols-2 md:py-[12vh]">
+        <div className="rounded-2xl bg-muted/50 py-5 md:py-24 md:[&>svg]:w-80"><StudioArt scene="assistant"/></div>
+        <div className="space-y-6 md:pl-5">
+          <h2 className="text-3xl leading-tight">What would you like to work on?</h2>
+          <ul className="divide-y border-y text-sm leading-6">
+            <li className="flex items-center gap-3 py-4"><MessageSquare size={18}/>Plan your day around open tasks</li>
+            <li className="flex items-center gap-3 py-4"><FileText size={18}/>Summarize a PDF, DOCX or text file</li>
+            <li className="flex items-center gap-3 py-4"><Sparkles size={18}/>Turn a conversation into a task</li>
+          </ul>
+          <Button onClick={onComplete} className="gap-2">Start a conversation <SendHorizontal size={15}/></Button>
         </div>
-
-        {/* Header Text */}
-        <div className="space-y-4">
-          <Badge variant="outline" className="text-blue-600 border-blue-200 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-800 px-3 py-1">
-            <Sparkles className="w-3.5 h-3.5 mr-2 inline" /> Introducing
-          </Badge>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Meet your TaskFlow AI
-          </h1>
-          <p className="text-lg text-slate-500 dark:text-slate-400 max-w-lg mx-auto leading-relaxed">
-            Your personal productivity sidekick. From analyzing documents to prioritizing your day, the assistant helps you stay focused on what matters most.
-          </p>
-        </div>
-
-        {/* Feature Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 text-left">
-          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
-            <div className="h-10 w-10 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-xl flex items-center justify-center mb-4">
-              <MessageSquare className="h-5 w-5" />
-            </div>
-            <h3 className="font-semibold text-slate-900 dark:text-white mb-2">Smart Conversations</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Ask questions about your tasks, request schedule optimizations, or brainstorm ideas instantly.</p>
-          </div>
-          
-          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
-            <div className="h-10 w-10 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 rounded-xl flex items-center justify-center mb-4">
-              <FileText className="h-5 w-5" />
-            </div>
-            <h3 className="font-semibold text-slate-900 dark:text-white mb-2">Document Processing</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Upload PDF, DOCX, or TXT files. The AI can summarize content or extract action items.</p>
-          </div>
-          
-          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow">
-            <div className="h-10 w-10 bg-amber-50 dark:bg-amber-900/20 text-amber-600 rounded-xl flex items-center justify-center mb-4">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <h3 className="font-semibold text-slate-900 dark:text-white mb-2">Task Automation</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">The assistant can automatically detect tasks in your conversation and draft them for you.</p>
-          </div>
-        </div>
-
-        {/* Action Button */}
-        <div className="pt-8">
-          <Button 
-            onClick={onComplete} 
-            size="lg" 
-            className="w-full sm:w-auto px-8 h-12 text-base rounded-full bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/20"
-          >
-            Get Started with AI
-          </Button>
-        </div>
-
       </div>
     </div>
-  )
+  </div>
 }
 
 export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionId, onSessionChange }: AIAssistantProps) {
@@ -250,7 +157,7 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
   ]
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    if (messages.some(message => message.id !== "welcome")) messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages, isLoading])
 
   const fetchSessions = useCallback(async () => {
@@ -495,15 +402,17 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
   }
 
   return (
-    <div className="h-full flex overflow-hidden bg-white">
+    <div className="relative h-full flex overflow-hidden bg-card">
+      {isSidebarOpen && <button aria-label="Close history" className="absolute inset-0 z-10 bg-black/30 lg:hidden" onClick={()=>setIsSidebarOpen(false)}/>}
       {/* Sessions Sidebar */}
       <div
-        className={`${isSidebarOpen ? "w-64" : "w-0"} transition-all duration-200 shrink-0 bg-white border-r border-slate-200 flex flex-col overflow-hidden`}
+        hidden={!isSidebarOpen}
+        className={`${isSidebarOpen ? "w-64" : "w-0"} absolute inset-y-0 left-0 z-20 lg:static transition-all duration-200 shrink-0 bg-card border-r flex flex-col overflow-hidden`}
       >
         <div className="p-3 border-b border-slate-100 shrink-0">
           <Button
-            onClick={handleNewChat}
-            className="w-full h-9 gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm"
+            onClick={()=>{handleNewChat(); setIsSidebarOpen(false)}}
+            className="w-full h-9 gap-2 bg-foreground hover:bg-foreground/85 text-white text-sm"
           >
             <Plus className="h-4 w-4" />
             New Chat
@@ -519,10 +428,10 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
             sessions.map(session => (
               <div
                 key={session.id}
-                onClick={() => loadSession(session.id)}
+                onClick={() => {loadSession(session.id); setIsSidebarOpen(false)}}
                 className={`group flex items-start justify-between p-2.5 rounded-lg cursor-pointer transition-colors ${
                   activeSessionId === session.id
-                    ? "bg-blue-50 text-blue-700"
+                    ? "bg-muted text-foreground"
                     : "hover:bg-slate-50 text-slate-700"
                 }`}
               >
@@ -533,8 +442,8 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
                   </p>
                 </div>
                 <button
-                  onClick={(e) => deleteSession(e, session.id)}
-                  className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-400 hover:text-red-500 transition-opacity shrink-0 ml-1 mt-0.5"
+                  aria-label="Delete conversation" onClick={(e) => deleteSession(e, session.id)}
+                  className="lg:opacity-0 group-hover:opacity-100 focus:opacity-100 p-0.5 text-slate-400 hover:text-red-500 transition-opacity shrink-0 ml-1 mt-0.5"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -545,38 +454,22 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
       </div>
 
       {/* Main chat area */}
-      <div className="flex-1 flex flex-col min-w-0 bg-white">
-        {/* Header */}
-        <div className="h-14 border-b border-slate-200 bg-white px-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 transition-colors"
-              title="Toggle history"
-            >
-              <History className="h-4 w-4" />
-            </button>
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 shadow-sm">
-                <Bot className="h-4 w-4 text-white" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-slate-900 leading-none">AI Assistant</p>
-                <p className="text-[10px] text-slate-400 mt-0.5">
-                  {activeSessionId ? "Continuing session" : "New conversation"}
-                </p>
-              </div>
-            </div>
+      <div className="flex-1 flex flex-col min-w-0 bg-card">
+        <header className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-7">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button size="icon" variant="ghost" aria-label="Toggle history" title="Conversation history" onClick={()=>setIsSidebarOpen(!isSidebarOpen)}><History size={18}/></Button>
+            <h2 className="truncate text-lg">{sessions.find(s=>s.id===activeSessionId)?.title || "AI Assistant"}</h2>
           </div>
-          <Badge variant="outline" className="text-xs border-slate-200 text-slate-500 gap-1">
-            <Sparkles className="h-3 w-3 text-blue-600" />
-            AI ready
-          </Badge>
-        </div>
-
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-slate-50/50">
-          {messages.map(message => {
+          <Button variant="outline" size="sm" onClick={handleNewChat} className="shrink-0 gap-1"><Plus size={15}/>New chat</Button>
+        </header>
+        <div className="flex-1 overflow-y-auto px-4 sm:px-7">
+          <div className="mx-auto max-w-3xl space-y-6 py-6">
+          {!activeSessionId && messages.every(m=>m.id==="welcome") && !isLoading && <div className="pt-3 text-center sm:pt-[5vh]">
+            <StudioArt scene="assistant"/>
+            <h1 className="mt-4">How can I help, {firstName}?</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{tasks.length ? tasks.filter(t=>t.status!=="completed").length+" open tasks · "+tasks.filter(t=>t.status==="completed").length+" completed" : "Ask a question or attach a document to get started."}</p>
+          </div>}
+          {messages.filter(m=>m.id!=="welcome").map(message => {
             const taskData = message.type === 'ai' ? parseTaskCreate(message.content) : null
             const isCreated = message.content.includes('✅ Task created successfully!')
             return (
@@ -585,15 +478,15 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
                 className={`flex ${message.type === "user" ? "justify-end" : "justify-start"}`}
               >
                 {message.type === "ai" && (
-                  <div className="mr-2 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 shadow-sm">
+                  <div className="mr-2 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground shadow-sm">
                     <Bot className="h-4 w-4 text-white" />
                   </div>
                 )}
                 <div
-                  className={`max-w-[72%] px-4 py-2.5 rounded-2xl shadow-sm ${
+                  className={`max-w-[88%] px-4 py-2.5 rounded-2xl [overflow-wrap:anywhere] ${
                     message.type === "user"
-                      ? "bg-blue-600 text-white rounded-tr-sm"
-                      : "bg-white border border-slate-200 text-slate-800 rounded-tl-sm"
+                      ? "bg-muted text-foreground rounded-tr-sm"
+                      : "bg-transparent text-foreground leading-relaxed"
                   }`}
                 >
                   <p className="text-sm whitespace-pre-wrap">{cleanAIText(message.content)}</p>
@@ -619,7 +512,7 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
           {/* Typing indicator */}
           {isLoading && (
             <div className="flex justify-start">
-              <div className="mr-2 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 shadow-sm">
+              <div className="mr-2 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground shadow-sm">
                 <Bot className="h-4 w-4 text-white" />
               </div>
               <div className="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
@@ -635,14 +528,14 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
           {/* Quick suggestions — show only on new chat */}
           {!activeSessionId && messages.length <= 1 && !isLoading && (
             <div className="mt-4 space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Quick prompts</p>
-              <div className="flex flex-wrap gap-2">
+              <p className="sr-only">Quick prompts</p>
+              <div className="mx-auto grid max-w-xl gap-2 sm:grid-cols-2">
                 {suggestions.map((suggestion, i) => (
                   <button
                     key={i}
                     onClick={() => handleSendMessage(suggestion)}
                     disabled={isLoading}
-                    className="text-xs border border-slate-200 bg-white text-slate-600 px-3 py-1.5 rounded-full hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 transition-colors"
+                    className="rounded-lg border px-4 py-3 text-left text-sm leading-5 hover:bg-muted"
                   >
                     {suggestion}
                   </button>
@@ -652,6 +545,7 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
           )}
 
           <div ref={messagesEndRef} />
+          </div>
         </div>
 
         {/* Error banner */}
@@ -676,8 +570,8 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
         )}
 
         {/* Input area */}
-        <div className="border-t border-slate-200 bg-white p-4">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto w-full max-w-3xl px-4 pb-5 pt-2">
+          <div className="flex items-center gap-2 rounded-xl border bg-card p-2 focus-within:border-foreground/50">
             <input
               ref={fileInputRef}
               type="file"
@@ -700,13 +594,13 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
               value={inputMessage}
               onChange={e => setInputMessage(e.target.value)}
               onKeyDown={e => e.key === "Enter" && !e.shiftKey && handleSendMessage()}
-              className="h-10 flex-1 border-slate-200 bg-slate-50 text-sm focus-visible:ring-blue-500"
+              className="h-10 min-w-0 flex-1 border-0 bg-transparent text-sm shadow-none focus-visible:ring-0"
               disabled={isLoading}
             />
             <Button
-              onClick={() => handleSendMessage()}
+              aria-label="Send message" onClick={() => handleSendMessage()}
               disabled={!inputMessage.trim() || isLoading}
-              className="h-10 w-10 shrink-0 bg-blue-600 hover:bg-blue-700"
+              className="h-10 w-10 shrink-0 bg-foreground hover:bg-foreground/85"
             >
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
             </Button>

@@ -120,15 +120,14 @@ export function SmartSuggestions({ mode = "suggestions" }: SmartSuggestionsProps
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-[#f7f9fc]">
+    <div className="h-full overflow-y-auto bg-white dark:bg-slate-950">
       <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
         <div className="flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end">
           <div className="flex items-center space-x-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 shadow-[0_6px_16px_rgba(37,99,235,0.2)]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 shadow-sm">
               <Sparkles className="h-5 w-5 text-white" />
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">Workspace intelligence</p>
               <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em] text-slate-950">{mode === "prioritize" ? "Auto prioritize" : "Smart suggestions"}</h1>
               <p className="mt-1 text-sm text-slate-500">Small improvements that keep your work moving.</p>
             </div>
@@ -136,11 +135,11 @@ export function SmartSuggestions({ mode = "suggestions" }: SmartSuggestionsProps
           <Button onClick={generateWithAI} disabled={isGenerating} className="h-9 gap-2 bg-blue-600 text-xs text-white hover:bg-blue-700"><Sparkles className="h-3.5 w-3.5" />{isGenerating ? "Thinking..." : mode === "prioritize" ? "Prioritize with AI" : "Generate with AI"}</Button>
         </div>
 
-        {aiResult && <Card className="border-blue-100 bg-blue-50/60 shadow-[0_2px_8px_rgba(37,99,235,0.06)]"><CardContent className="p-5"><div className="flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white"><Sparkles className="h-4 w-4" /></span><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">TaskFlow AI</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{aiResult}</p></div></div></CardContent></Card>}
+        {aiResult && <Card className="border-blue-100 bg-blue-50/60 shadow-sm"><CardContent className="p-5"><div className="flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white"><Sparkles className="h-4 w-4" /></span><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">TaskFlow AI</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{aiResult}</p></div></div></CardContent></Card>}
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <Card className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)]"><CardContent className="p-4">
+          <Card className="border-slate-200/80 bg-white shadow-sm"><CardContent className="p-4">
               <div className="flex items-center space-x-2">
                 <TrendingUp className="h-5 w-5 text-green-600" />
                 <div>
@@ -150,7 +149,7 @@ export function SmartSuggestions({ mode = "suggestions" }: SmartSuggestionsProps
               </div>
             </CardContent>
           </Card>
-          <Card className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)]"><CardContent className="p-4">
+          <Card className="border-slate-200/80 bg-white shadow-sm"><CardContent className="p-4">
               <div className="flex items-center space-x-2">
                 <CheckCircle className="h-5 w-5 text-blue-600" />
                 <div>
@@ -160,7 +159,7 @@ export function SmartSuggestions({ mode = "suggestions" }: SmartSuggestionsProps
               </div>
             </CardContent>
           </Card>
-          <Card className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)]"><CardContent className="p-4">
+          <Card className="border-slate-200/80 bg-white shadow-sm"><CardContent className="p-4">
               <div className="flex items-center space-x-2">
                 <Clock className="h-5 w-5 text-purple-600" />
                 <div>
@@ -207,7 +206,7 @@ export function SmartSuggestions({ mode = "suggestions" }: SmartSuggestionsProps
             suggestions.map((suggestion) => {
             const Icon = suggestion.icon
             return (
-              <Card key={suggestion.id} className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] transition-shadow hover:shadow-md">
+              <Card key={suggestion.id} className="border-slate-200/80 bg-white shadow-sm transition-shadow hover:shadow-md">
                 <CardContent className="p-5 sm:p-6">
                   <div className="flex items-start space-x-4">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
@@ -239,7 +238,7 @@ export function SmartSuggestions({ mode = "suggestions" }: SmartSuggestionsProps
         </div>
 
         {/* AI Insights */}
-        <Card className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
+        <Card className="border-slate-200/80 bg-white shadow-sm">
           <CardHeader className="border-b border-slate-100 px-5 py-4 sm:px-6">
             <CardTitle className="flex items-center space-x-2">
               <Sparkles className="h-5 w-5" />

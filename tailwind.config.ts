@@ -1,3 +1,4 @@
+import colors from "tailwindcss/colors"
 import type { Config } from "tailwindcss"
 
 const config: Config = {
@@ -10,7 +11,15 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Inter Variable"', 'Arial', 'sans-serif'],
+        display: ['"Geist Variable"', 'Arial', 'sans-serif'],
+        mono: ['"Geist Mono Variable"', 'monospace'],
+      },
+      fontWeight: { semibold: '560', bold: '640' },
       colors: {
+        slate: { ...colors.neutral, 50: '#f7f7f7', 100: '#efefef', 500: '#696969' },
+        gray: colors.neutral,
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {

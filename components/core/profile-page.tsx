@@ -425,7 +425,7 @@ export function ProfilePage({ user, onUpdateUser }: ProfilePageProps) {
     <div className="h-full min-h-0 flex-1 overflow-y-auto p-6">
       <div className="space-y-6 max-w-4xl mx-auto">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold text-foreground">Profile Settings</h1>
+          <h1 className="text-3xl leading-tight text-foreground">Profile Settings</h1>
           <Badge variant="outline" className="text-sm">
             Member since {profileData.joinDate}
           </Badge>

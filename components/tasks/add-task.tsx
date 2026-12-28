@@ -314,22 +314,21 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-[#f7f9fc] dark:bg-slate-950">
-      <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="studio-page">
+      <div className="studio-wrap space-y-6">
 
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 text-slate-500 hover:text-slate-900">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">Task workspace</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-white">Create a new task</h1>
-            <p className="mt-1 text-sm text-slate-500">Capture the work, add context, and give it a clear owner.</p>
+            <h1 className="text-3xl leading-tight text-foreground">New task</h1>
+
           </div>
         </div>
 
-        <Card className="border-slate-200/80 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.05)] dark:border-slate-800 dark:bg-slate-900">
-          <CardContent className="p-5 sm:p-7">
+        <Card className="rounded-none border-x-0 border-b-0 shadow-none">
+          <CardContent className="px-0 py-6">
             {error && <Alert variant="destructive" className="mb-5"><AlertDescription>{error}</AlertDescription></Alert>}
 
             {success && (
@@ -340,6 +339,9 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+                <section className="min-w-0 space-y-5">
+                  <h2 className="text-xl">Task details</h2>
               {/* Title */}
               <div className="space-y-1.5">
                 <Label htmlFor="title" className="text-sm font-medium text-slate-700">Title <span className="text-red-500">*</span></Label>
@@ -407,8 +409,54 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
                 </div>
               </div>
 
+              {/* Attachments */}
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                  <Paperclip className="h-3.5 w-3.5" />
+                  Attachments
+                  <span className="text-slate-400 font-normal text-xs">(optional · paste, drag &amp; drop, or click)</span>
+                </Label>
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
+                  onClick={() => attachmentInputRef.current?.click()}
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-5 text-center transition-colors ${
+                    isDragging ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-blue-300 hover:bg-slate-50/50'
+                  }`}
+                >
+                  <input ref={attachmentInputRef} type="file" multiple accept="image/*,.pdf,.docx,.doc,.txt,.xlsx,.pptx" className="hidden" onChange={handleFilePick} />
+                  <Paperclip className="h-6 w-6 text-slate-300 mb-1.5" />
+                  <p className="text-sm font-medium text-slate-500">Drop files, paste a screenshot, or click to upload</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Images, PDF, DOCX, TXT · Max 10MB each</p>
+                </div>
+                {pendingAttachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {pendingAttachments.map(att => (
+                      <div key={att.id} className="group relative h-16 w-16 rounded-lg border border-slate-200 bg-slate-50 overflow-hidden shrink-0">
+                        {att.preview ? (
+                          <img src={att.preview} alt={att.file.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full flex-col items-center justify-center gap-0.5 p-1">
+                            <FileText className="h-5 w-5 text-slate-400" />
+                            <p className="text-[8px] text-slate-500 text-center leading-tight line-clamp-2">{att.file.name}</p>
+                          </div>
+                        )}
+                        <button type="button" onClick={(e) => { e.stopPropagation(); removePendingAttachment(att.id) }}
+                          className="absolute top-0.5 right-0.5 hidden group-hover:flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-white">
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+                </section>
+                <section className="min-w-0 space-y-5 border-t pt-6 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
+                  <h2 className="text-xl">Planning</h2>
               {/* Priority + Status + Blocker */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid sm:grid-cols-3 xl:grid-cols-1 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-sm font-medium text-slate-700">Priority</Label>
                   <Select value={formData.priority} onValueChange={v => set("priority", v)} disabled={isLoading}>
@@ -454,7 +502,7 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
               </div>
 
               {/* Due Date + Category */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 xl:grid-cols-1 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="dueDate" className="text-sm font-medium text-slate-700">Due Date</Label>
                   <Input id="dueDate" type="date" value={formData.dueDate}
@@ -535,10 +583,10 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
                       {/* User list */}
                       <ul className="max-h-48 overflow-y-auto py-1">
                         {usersLoading && (
-                          <li className="px-3 py-4 text-center text-xs text-slate-400">Loading members…</li>
+                          <li className="px-3 py-4 text-center text-xs text-slate-500">Loading members…</li>
                         )}
                         {!usersLoading && filteredUsers.length === 0 && (
-                          <li className="px-3 py-4 text-center text-xs text-slate-400">
+                          <li className="px-3 py-4 text-center text-xs text-slate-500">
                             {search ? `No results for "${search}"` : 'No members found'}
                           </li>
                         )}
@@ -577,57 +625,16 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
                 </div>
               </div>
 
-              {/* Attachments */}
-              <div className="space-y-3">
-                <Label className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
-                  <Paperclip className="h-3.5 w-3.5" />
-                  Attachments
-                  <span className="text-slate-400 font-normal text-xs">(optional · paste, drag &amp; drop, or click)</span>
-                </Label>
-                <div
-                  onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                  onClick={() => attachmentInputRef.current?.click()}
-                  className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-5 text-center transition-colors ${
-                    isDragging ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-blue-300 hover:bg-slate-50/50'
-                  }`}
-                >
-                  <input ref={attachmentInputRef} type="file" multiple accept="image/*,.pdf,.docx,.doc,.txt,.xlsx,.pptx" className="hidden" onChange={handleFilePick} />
-                  <Paperclip className="h-6 w-6 text-slate-300 mb-1.5" />
-                  <p className="text-sm font-medium text-slate-500">Drop files, paste a screenshot, or click to upload</p>
-                  <p className="text-xs text-slate-400 mt-0.5">Images, PDF, DOCX, TXT · Max 10MB each</p>
-                </div>
-                {pendingAttachments.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {pendingAttachments.map(att => (
-                      <div key={att.id} className="group relative h-16 w-16 rounded-lg border border-slate-200 bg-slate-50 overflow-hidden shrink-0">
-                        {att.preview ? (
-                          <img src={att.preview} alt={att.file.name} className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="flex h-full flex-col items-center justify-center gap-0.5 p-1">
-                            <FileText className="h-5 w-5 text-slate-400" />
-                            <p className="text-[8px] text-slate-500 text-center leading-tight line-clamp-2">{att.file.name}</p>
-                          </div>
-                        )}
-                        <button type="button" onClick={(e) => { e.stopPropagation(); removePendingAttachment(att.id) }}
-                          className="absolute top-0.5 right-0.5 hidden group-hover:flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-white">
-                          <X className="h-2.5 w-2.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                </section>
               </div>
-
-              <div className="flex gap-3 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-3 border-t pt-5">
                 <Button type="submit" disabled={isLoading || !user || success}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white h-10">
+                  className="bg-foreground text-background hover:bg-foreground/85 h-10">
                   <Plus className="h-4 w-4 mr-1.5" />
                   {isLoading ? "Creating…" : success ? "Created!" : "Create Task"}
                 </Button>
                 <Button type="button" variant="outline" onClick={onBack} disabled={isLoading}
-                  className="flex-1 border-slate-200 text-slate-600 h-10">
+                  className="border-slate-200 text-slate-600 h-10">
                   Cancel
                 </Button>
               </div>

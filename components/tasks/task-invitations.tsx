@@ -152,7 +152,7 @@ export function TaskInvitations({ invitations, onAccept, onReject }: TaskInvitat
                   {task.description && (
                     <p className="text-[13px] text-slate-500 line-clamp-1 mb-1">{task.description}</p>
                   )}
-                  <div className="flex flex-wrap gap-3 text-xs text-slate-400">
+                  <div className="flex flex-wrap gap-3 text-xs text-slate-500">
                     {task.due_date && (
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3 w-3" /> Due {fmt(task.due_date)}

@@ -1,9 +1,10 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Play, Pause, Square, CheckCircle2, X, ChevronDown } from "lucide-react"
+import { Play, Pause, RotateCcw, CheckCircle2, Timer, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 
 interface FocusModeProps {
@@ -73,124 +74,56 @@ export function FocusMode({ task, onClose, onComplete }: FocusModeProps) {
     ? ((focusTimeSetting - timeLeft) / focusTimeSetting) * 100 
     : ((BREAK_TIME - timeLeft) / BREAK_TIME) * 100
 
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#080d15] text-white animate-in fade-in duration-500">
-      <button 
-        onClick={() => onClose(Math.ceil(totalSecondsSpent / 60))}
-        className="absolute right-6 top-6 rounded-full p-2 text-white/50 hover:bg-white/10 hover:text-white transition"
-      >
-        <X className="h-6 w-6" />
-      </button>
+  const duration = mode === "focus" ? focusTimeSetting : BREAK_TIME
+  const [choosing, setChoosing] = useState(false)
+  const choose = (minutes:number) => {
+    if (Number.isSafeInteger(minutes * 60) && minutes > 0) handleSettingChange(minutes)
+    setChoosing(false)
+  }
 
-      <div className="mb-12 text-center max-w-lg px-6">
-        <div className="flex items-center justify-center gap-2 mb-6">
-          <span className="inline-block rounded-full bg-blue-500/10 px-3 py-1 text-sm font-medium text-blue-400 border border-blue-500/20">
-            {mode === 'focus' ? 'Deep Work Mode' : 'Take a Break'}
-          </span>
-          {mode === 'focus' && (
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="h-7 rounded-full bg-white/5 border-white/10 text-slate-300 hover:bg-white/10 hover:text-white border">
-                  {focusTimeSetting / 60 >= 60 ? `${Math.floor(focusTimeSetting / 60 / 60)} hr${focusTimeSetting / 60 / 60 >= 2 ? 's' : ''} ${(focusTimeSetting / 60) % 60 > 0 ? (focusTimeSetting / 60) % 60 + 'm' : ''}` : `${focusTimeSetting / 60}m`} <ChevronDown className="ml-1 h-3 w-3" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="center" className="bg-[#0f172a] border-white/10 text-slate-300 w-56 p-3 shadow-2xl">
-                <div className="grid grid-cols-3 gap-1.5 mb-3">
-                  {[15, 25, 45, 60, 90, 120].map(min => (
-                    <Button 
-                      key={min} 
-                      variant="ghost" 
-                      onClick={() => handleSettingChange(min)} 
-                      className="h-8 text-xs hover:bg-white/10 focus:bg-white/10 focus:text-white cursor-pointer px-0"
-                    >
-                      {min >= 60 ? `${min / 60}h` : `${min}m`}
-                    </Button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-2 pt-3 border-t border-white/10">
-                  <Input 
-                    type="number" 
-                    placeholder="Custom min..." 
-                    className="h-8 bg-white/5 border-white/10 text-sm text-white"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        const val = parseInt(e.currentTarget.value)
-                        if (val > 0) handleSettingChange(val)
-                      }
-                    }}
-                  />
-                </div>
+  return <Dialog open onOpenChange={open => !open && onClose(Math.ceil(totalSecondsSpent / 60))}>
+    <DialogContent className="studio-focus flex h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-y-auto border-0 bg-card p-0 sm:rounded-none">
+      <header className="flex items-center gap-2 border-b px-6 py-4 text-sm font-medium">
+        <Timer size={17}/> Focus mode
+        <span className="ml-auto mr-8 text-xs tabular-nums text-muted-foreground">{formatTime(totalSecondsSpent)} focused</span>
+      </header>
+      <section className="my-auto flex flex-col items-center gap-6 px-5 py-8 text-center">
+        <div className="max-w-xl [overflow-wrap:anywhere]">
+          <DialogTitle className="text-3xl font-semibold leading-tight tracking-[-0.045em] sm:text-4xl">{task.title}</DialogTitle>
+          <DialogDescription className="mt-2 line-clamp-2 leading-relaxed">{task.description || "Focus on this task until the next break."}</DialogDescription>
+        </div>
+        <div className="relative grid aspect-square w-[min(78vw,43vh,380px)] place-items-center">
+          <svg viewBox="0 0 320 320" className="absolute inset-0 size-full" aria-hidden="true">
+            <circle cx="160" cy="160" r="153" stroke="currentColor" opacity=".07" strokeWidth="7" fill="none"/>
+            <circle cx="160" cy="160" r="153" stroke="#278453" strokeWidth="7" strokeLinecap="round" fill="none"
+              pathLength="100" strokeDasharray="100" strokeDashoffset={progress} transform="rotate(-90 160 160)" className="transition-all duration-500"/>
+            {Array.from({length:60}, (_,i) => <path key={i} transform={"rotate("+i*6+" 160 160)"} d={i%5 ? "M160 19v4" : "M160 19v9"}
+              stroke="currentColor" opacity={i%5 ? .2 : .55} strokeWidth="1.5"/>)}
+          </svg>
+          <div className="relative space-y-2">
+            <p className="text-sm font-medium text-muted-foreground">{mode === "break" ? "Break" : isActive ? "Focusing" : timeLeft === duration ? "Focus" : "Paused"}</p>
+            <div role="timer" className="text-[min(15vw,8vh,74px)] font-medium leading-none tracking-tighter tabular-nums">{formatTime(timeLeft)}</div>
+            {mode === "focus" && <Popover open={choosing} onOpenChange={setChoosing}>
+              <PopoverTrigger asChild><Button size="sm" variant="ghost" className="gap-1">{focusTimeSetting/60} min <ChevronDown size={14}/></Button></PopoverTrigger>
+              <PopoverContent className="w-60 space-y-3">
+                <div className="grid grid-cols-3 gap-1">{[15,25,45,60,90,120].map(m =>
+                  <Button key={m} variant={focusTimeSetting === m*60 ? "default":"ghost"} size="sm" onClick={()=>choose(m)}>{m}m</Button>)}</div>
+                <form className="flex gap-2" onSubmit={event=>{event.preventDefault(); choose(Number(new FormData(event.currentTarget).get("minutes")))}}>
+                  <Input required name="minutes" type="number" min={1} aria-label="Custom minutes" placeholder="Minutes"/><Button type="submit">Set</Button>
+                </form>
               </PopoverContent>
-            </Popover>
-          )}
+            </Popover>}
+          </div>
         </div>
-        <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          {task.title}
-        </h2>
-        {task.description && (
-          <p className="mt-4 text-slate-400 line-clamp-2">
-            {task.description}
-          </p>
-        )}
-      </div>
-
-      {/* Timer Circle */}
-      <div className="relative flex h-64 w-64 items-center justify-center rounded-full border-4 border-white/5 bg-white/[0.02] shadow-[0_0_100px_rgba(37,99,235,0.1)]">
-        {/* Progress indicator */}
-        <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 100 100">
-          <circle 
-            cx="50" cy="50" r="48" 
-            fill="none" 
-            stroke={mode === 'focus' ? '#3b82f6' : '#373a39ff'} 
-            strokeWidth="4" 
-            strokeDasharray="301.59" 
-            strokeDashoffset={301.59 - (progress / 100) * 301.59}
-            strokeLinecap="round"
-            className="transition-all duration-1000 ease-linear"
-          />
-        </svg>
-
-        <div className="text-center font-mono">
-          <div className="text-6xl font-light tracking-tighter">{formatTime(timeLeft)}</div>
+        <div className="flex items-center gap-3">
+          <Button variant="outline" aria-label="Reset timer" title="Reset timer" onClick={stopTimer}><RotateCcw size={16}/></Button>
+          <Button className="min-w-32 gap-2" onClick={toggleTimer}>
+            {isActive ? <Pause size={15}/> : <Play size={15}/>}
+            {isActive ? "Pause" : timeLeft !== duration ? "Resume" : mode === "focus" ? "Start focus" : "Start break"}
+          </Button>
         </div>
-      </div>
-
-      {/* Controls */}
-      <div className="mt-12 flex items-center gap-6">
-        <Button
-          onClick={stopTimer}
-          variant="outline"
-          size="icon"
-          className="h-14 w-14 rounded-full border-white/10 bg-white/5 text-white hover:bg-white/10 hover:text-white"
-        >
-          <Square className="h-5 w-5" />
-        </Button>
-        <Button
-          onClick={toggleTimer}
-          className={`h-20 w-20 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95 ${
-            mode === 'focus' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-emerald-600 hover:bg-emerald-700'
-          }`}
-        >
-          {isActive ? <Pause className="h-8 w-8 text-white fill-current" /> : <Play className="h-8 w-8 ml-1 text-white fill-current" />}
-        </Button>
-        <Button
-          onClick={() => {
-            const minutes = Math.ceil(totalSecondsSpent / 60)
-            onComplete(minutes)
-            onClose(minutes)
-          }}
-          variant="outline"
-          size="icon"
-          className="h-14 w-14 rounded-full border-white/10 bg-white/5 text-white hover:bg-emerald-500/20 hover:text-emerald-400 hover:border-emerald-500/30"
-          title="Mark task complete"
-        >
-          <CheckCircle2 className="h-6 w-6" />
-        </Button>
-      </div>
-
-      <p className="absolute bottom-8 text-sm text-slate-500">
-        Stay focused. All notifications are muted.
-      </p>
-    </div>
-  )
+        <Button variant="ghost" className="gap-2" onClick={()=>onComplete(Math.ceil(totalSecondsSpent/60))}><CheckCircle2 size={16}/>Mark task complete</Button>
+      </section>
+    </DialogContent>
+  </Dialog>
 }

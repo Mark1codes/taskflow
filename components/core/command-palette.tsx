@@ -55,7 +55,7 @@ export function CommandPalette({ open, setOpen, tasks, onSelectTask, onNavigate 
               >
                 <CheckSquare className="mr-2 h-4 w-4 text-blue-500" />
                 <span className="truncate">{task.title}</span>
-                <span className="ml-auto text-xs text-slate-400 capitalize">{task.status.replace("-", " ")}</span>
+                <span className="ml-auto text-xs text-slate-500 capitalize">{task.status.replace("-", " ")}</span>
               </CommandItem>
             ))}
           </CommandGroup>

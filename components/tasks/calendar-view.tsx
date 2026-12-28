@@ -1,13 +1,13 @@
 
 "use client"
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { dayKey, localKey } from "../core/studio"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { ChevronLeft, ChevronRight, CalendarIcon, X, User, Calendar as CalendarDayIcon, Clock, CheckCircle } from "lucide-react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { ChevronLeft, ChevronRight, CheckCircle, Circle, CircleDashed } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { StudioEmpty } from "../core/studio-art"
+import { TaskPriority } from "./task-detail-modal"
 
 interface Task {
   id: string
@@ -31,12 +31,6 @@ export function Calendar({ tasks, onUpdateTask }: CalendarViewProps) {
   const [currentDate, setCurrentDate] = useState(new Date())
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    // Simulate initial loading (replace with actual data fetching if needed)
-    setTimeout(() => setIsLoading(false), 1000)
-  }, [])
 
   const getDaysInMonth = (date: Date) => {
     return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()
@@ -47,17 +41,13 @@ export function Calendar({ tasks, onUpdateTask }: CalendarViewProps) {
   }
 
   const getTasksForDate = (date: Date) => {
-    const dateString = date.toISOString().split("T")[0]
-    return tasks.filter((task) => {
-      if (!task.due_date) return false
-      const taskDate = new Date(task.due_date).toISOString().split("T")[0]
-      return taskDate === dateString
-    })
+    const key = localKey(date)
+    return tasks.filter(task => dayKey(task.due_date) === key)
   }
 
   const navigateMonth = (direction: "prev" | "next") => {
     setCurrentDate((prev) => {
-      const newDate = new Date(prev)
+      const newDate = new Date(prev.getFullYear(), prev.getMonth(), 1)
       if (direction === "prev") {
         newDate.setMonth(prev.getMonth() - 1)
       } else {
@@ -85,7 +75,7 @@ export function Calendar({ tasks, onUpdateTask }: CalendarViewProps) {
   const firstDayOfMonth = getFirstDayOfMonth(currentDate)
   const monthName = currentDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })
 
-  const days = []
+  const days: (number | null)[] = []
 
   // Empty cells for days before the first day of the month
   for (let i = 0; i < firstDayOfMonth; i++) {
@@ -95,32 +85,6 @@ export function Calendar({ tasks, onUpdateTask }: CalendarViewProps) {
   // Days of the month
   for (let day = 1; day <= daysInMonth; day++) {
     days.push(day)
-  }
-
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high":
-        return "bg-red-100 text-red-800 border-red-200"
-      case "medium":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200"
-      case "low":
-        return "bg-green-100 text-green-800 border-green-200"
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200"
-    }
-  }
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed":
-        return "bg-green-500"
-      case "in-progress":
-        return "bg-blue-500"
-      case "todo":
-        return "bg-gray-500"
-      default:
-        return "bg-gray-500"
-    }
   }
 
   const getStatusLabel = (status: string) => {
@@ -139,7 +103,7 @@ export function Calendar({ tasks, onUpdateTask }: CalendarViewProps) {
   const formatDate = (dateString: string) => {
     if (!dateString) return null
     try {
-      return new Date(dateString).toLocaleDateString('en-US', {
+      return new Date(dayKey(dateString) + "T12:00").toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
         day: 'numeric'
@@ -151,10 +115,8 @@ export function Calendar({ tasks, onUpdateTask }: CalendarViewProps) {
 
   const isOverdue = (dueDateString: string) => {
     if (!dueDateString) return false
-    const dueDate = new Date(dueDateString)
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    return dueDate < today
+    const key = dayKey(dueDateString)
+    return Boolean(key && key < localKey(new Date()))
   }
 
   const selectedDateTasks = selectedDate ? getTasksForDate(selectedDate) : []
@@ -165,354 +127,91 @@ export function Calendar({ tasks, onUpdateTask }: CalendarViewProps) {
     day: 'numeric' 
   }) : ""
 
-  // Task Preview Component
-  const TaskPreview = () => (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-lg font-semibold">{selectedDateString}</h3>
-          <p className="text-sm text-muted-foreground">
-            {selectedDateTasks.length} task{selectedDateTasks.length !== 1 ? 's' : ''} scheduled
-          </p>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setIsPreviewOpen(false)}
-          className="h-8 w-8"
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-      
-      {selectedDateTasks.length > 0 ? (
-        <div className="space-y-3 max-h-96 overflow-y-auto">
-          {selectedDateTasks.map((task) => (
-            <Card key={task.id} className="p-4">
-              <div className="space-y-3">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start space-x-3 flex-1 min-w-0">
-                    <div className={`w-3 h-3 rounded-full mt-1 shrink-0 ${getStatusColor(task.status)}`}></div>
-                    <div className="flex-1 space-y-2 min-w-0">
-                      <div className="flex items-center space-x-2 flex-wrap">
-                        <h4 className="font-medium text-sm break-words">{task.title}</h4>
-                        <Badge
-                          variant={
-                            task.priority === "high"
-                              ? "destructive"
-                              : task.priority === "medium"
-                                ? "default"
-                                : "secondary"
-                          }
-                          className="text-xs"
-                        >
-                          {task.priority}
-                        </Badge>
-                      </div>
-                      
-                      {task.description && (
-                        <p className="text-xs text-muted-foreground break-words">{task.description}</p>
-                      )}
-                      
-                      <div className="flex items-center space-x-3 text-xs text-muted-foreground flex-wrap">
-                        <span className="flex items-center space-x-1">
-                          <CalendarDayIcon className="h-3 w-3" />
-                          <span className={isOverdue(task.due_date) ? 'text-red-500' : ''}>
-                            {formatDate(task.due_date)}
-                            {isOverdue(task.due_date) && ' (Overdue)'}
-                          </span>
-                        </span>
-                        
-                        {task.assignee && (
-                          <span className="flex items-center space-x-1">
-                            <User className="h-3 w-3" />
-                            <span>{task.assignee}</span>
-                          </span>
-                        )}
-                        
-                        {task.category && (
-                          <Badge variant="outline" className="text-xs">
-                            {task.category}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => toggleTaskStatus(task.id, task.status)}
-                    className="h-6 w-6 shrink-0"
-                    title="Toggle status"
-                  >
-                    <CheckCircle className="h-3 w-3" />
-                  </Button>
-                </div>
-                
-                <div className="flex items-center justify-between">
-                  <Badge variant="outline" className="text-xs">
-                    {getStatusLabel(task.status)}
-                  </Badge>
-                  <span className="text-xs text-muted-foreground">
-                    Created: {formatDate(task.created_at)}
-                  </span>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <div className="text-center py-8">
-          <CalendarDayIcon className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-          <p className="text-muted-foreground">No tasks scheduled for this date</p>
-        </div>
-      )}
-    </div>
-  )
-
-  if (isLoading) {
-    return (
-      <div className="flex-1 p-3 sm:p-4 lg:p-6 overflow-y-auto h-[calc(100vh-100px)]">
-        <div className="max-w-7xl mx-auto min-h-full space-y-4 sm:space-y-6">
-          {/* Header Skeleton */}
-          <div className="flex items-center justify-between">
-            <div className="h-8 w-48 bg-muted animate-pulse rounded"></div>
-            <div className="flex items-center space-x-2">
-              <div className="h-10 w-10 bg-muted animate-pulse rounded"></div>
-              <div className="h-6 w-32 bg-muted animate-pulse rounded"></div>
-              <div className="h-10 w-10 bg-muted animate-pulse rounded"></div>
-            </div>
-          </div>
-
-          {/* Calendar Grid and Sidebar Skeleton */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-            {/* Calendar Grid Skeleton */}
-            <div className="lg:col-span-2">
-              <Card className="h-full">
-                <CardHeader>
-                  <div className="h-6 w-40 bg-muted animate-pulse rounded"></div>
-                  <div className="h-4 w-64 bg-muted animate-pulse rounded"></div>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-7 gap-1 mb-4">
-                    {[...Array(7)].map((_, index) => (
-                      <div key={index} className="p-2 text-center">
-                        <div className="h-4 w-12 bg-muted animate-pulse rounded mx-auto"></div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-7 gap-1">
-                    {[...Array(35)].map((_, index) => (
-                      <div key={index} className="p-2 h-20 sm:h-24 border rounded-lg">
-                        <div className="h-4 w-6 bg-muted animate-pulse rounded mb-1"></div>
-                        <div className="space-y-1">
-                          {[...Array(2)].map((_, taskIndex) => (
-                            <div key={taskIndex} className="h-4 w-24 bg-muted animate-pulse rounded"></div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Today's Tasks Sidebar Skeleton */}
-            <div className="lg:col-span-1">
-              <Card className="h-full">
-                <CardHeader>
-                  <div className="h-6 w-36 bg-muted animate-pulse rounded"></div>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {[...Array(3)].map((_, index) => (
-                      <div key={index} className="flex items-center justify-between p-3 rounded-lg border">
-                        <div className="flex items-center space-x-3">
-                          <div className="w-3 h-3 bg-muted animate-pulse rounded-full"></div>
-                          <div className="space-y-2">
-                            <div className="h-4 w-48 bg-muted animate-pulse rounded"></div>
-                            <div className="h-3 w-32 bg-muted animate-pulse rounded"></div>
-                          </div>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <div className="h-4 w-16 bg-muted animate-pulse rounded"></div>
-                          <div className="h-4 w-20 bg-muted animate-pulse rounded"></div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
+  const today = new Date()
+  const todayTasks = getTasksForDate(today)
+  const upcoming = tasks.filter(t => dayKey(t.due_date) > localKey(today) && t.status !== "completed")
+    .sort((a,b)=>dayKey(a.due_date).localeCompare(dayKey(b.due_date))).slice(0,4)
+  const openDay = (date:Date) => {
+    setSelectedDate(date)
+    setIsPreviewOpen(true)
   }
 
-  return (
-    <div className="h-full overflow-y-auto bg-[#f7f9fc] p-4 sm:p-6 lg:p-8 dark:bg-slate-950">
-      <div className="mx-auto min-h-full max-w-7xl space-y-6">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end dark:border-slate-800">
-          <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">Planning workspace</p><h1 className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-white">Calendar</h1><p className="mt-1 text-sm text-slate-500">Plan deadlines and see the shape of your week.</p></div>
-          <div className="flex items-center space-x-2">
-            <Button variant="outline" size="icon" onClick={() => navigateMonth("prev")}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <div className="flex items-center space-x-2 px-4">
-              <CalendarIcon className="h-4 w-4" />
-              <span className="font-medium">{monthName}</span>
-            </div>
-            <Button variant="outline" size="icon" onClick={() => navigateMonth("next")}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
+  return <div className="studio-page">
+    <div className="studio-wrap">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-6">
+        <h1>Calendar</h1>
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="sm" className="mr-2" onClick={()=>{setCurrentDate(new Date());setSelectedDate(null)}}>Today</Button>
+          <Button variant="ghost" size="icon" aria-label="Previous month" onClick={()=>navigateMonth("prev")}><ChevronLeft size={17}/></Button>
+          <h2 className="min-w-32 text-center text-base sm:min-w-40 sm:text-lg">{monthName}</h2>
+          <Button variant="ghost" size="icon" aria-label="Next month" onClick={()=>navigateMonth("next")}><ChevronRight size={17}/></Button>
         </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-          {/* Calendar Grid */}
-          <div className="lg:col-span-2">
-            <Card className="h-full border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] dark:border-slate-800 dark:bg-slate-900">
-              <CardHeader className="border-b border-slate-100 px-5 py-4 sm:px-6 dark:border-slate-800">
-              <CardTitle className="text-sm font-semibold text-slate-950 dark:text-white">Task calendar</CardTitle>
-                <p className="text-sm text-muted-foreground">Click on any date to view tasks</p>
-              </CardHeader>
-              <CardContent className="overflow-auto">
-                <div className="grid grid-cols-7 gap-1 mb-4">
-                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-                    <div key={day} className="p-2 text-center text-sm font-medium text-muted-foreground">
-                      {day}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-7 gap-1">
-                  {days.map((day, index) => {
-                    if (day === null) {
-                      return <div key={index} className="p-2 h-20 sm:h-24"></div>
-                    }
-
-                    const date = new Date(currentDate.getFullYear(), currentDate.getMonth(), day)
-                    const tasksForDay = getTasksForDate(date)
-                    const isToday = date.toDateString() === new Date().toDateString()
-                    const isSelected = selectedDate && date.toDateString() === selectedDate.toDateString()
-
-                    return (
-                      <div
-                        key={`${currentDate.getFullYear()}-${currentDate.getMonth()}-${day}-${index}`}
-                        className={`p-2 h-20 sm:h-24 border rounded-lg cursor-pointer transition-colors hover:bg-muted/50 ${
-                          isToday ? "bg-primary/10 border-primary" : 
-                          isSelected ? "bg-primary/20 border-primary" : "border-border"
-                        } overflow-hidden`}
-                        onClick={() => handleDateClick(day)}
-                      >
-                        <div className={`text-sm font-medium mb-1 ${
-                          isToday ? "text-primary" : 
-                          isSelected ? "text-primary" : "text-foreground"
-                        }`}>
-                          {day}
-                        </div>
-                        <div className="space-y-1">
-                          {tasksForDay.slice(0, 2).map((task) => (
-                            <div
-                              key={task.id}
-                              className={`text-xs p-1 rounded border ${getPriorityColor(task.priority)} truncate`}
-                              title={task.title}
-                            >
-                              {task.title}
-                            </div>
-                          ))}
-                          {tasksForDay.length > 2 && (
-                            <div className="text-xs text-muted-foreground">+{tasksForDay.length - 2} more</div>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </CardContent>
-            </Card>
+      </header>
+      <div className="grid items-start gap-7 pt-6 xl:grid-cols-[minmax(0,1fr)_270px]">
+        <section className="min-w-0">
+          <div className="grid grid-cols-7 pb-3 text-center text-xs font-medium text-muted-foreground">
+            {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=><span key={d}>{d}</span>)}
           </div>
-
-          {/* Today's Tasks Sidebar */}
-          <div className="lg:col-span-1">
-            <Card className="h-full border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] dark:border-slate-800 dark:bg-slate-900">
-              <CardHeader className="border-b border-slate-100 px-5 py-4 sm:px-6 dark:border-slate-800">
-                <CardTitle className="text-sm font-semibold text-slate-950 dark:text-white">Today&apos;s tasks</CardTitle>
-              </CardHeader>
-              <CardContent className="overflow-auto">
-                {(() => {
-                  const today = new Date()
-                  const todayString = today.toISOString().split("T")[0]
-                  const todayTasks = tasks.filter((task) => {
-                    if (!task.due_date) return false
-                    const taskDate = new Date(task.due_date).toISOString().split("T")[0]
-                    return taskDate === todayString
-                  })
-
-                  return todayTasks.length > 0 ? (
-                    <div className="space-y-3">
-                      {todayTasks.map((task) => (
-                        <div key={task.id} className="flex items-center justify-between p-3 rounded-lg border">
-                          <div className="flex items-center space-x-3">
-                            <div className={`w-3 h-3 rounded-full ${getStatusColor(task.status)}`}></div>
-                            <div>
-                              <p className="font-medium text-sm">{task.title}</p>
-                              {task.assignee && (
-                                <p className="text-xs text-muted-foreground">{task.assignee}</p>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Badge
-                              variant={
-                                task.priority === "high"
-                                  ? "destructive"
-                                  : task.priority === "medium"
-                                    ? "default"
-                                    : "secondary"
-                              }
-                              className="text-xs"
-                            >
-                              {task.priority}
-                            </Badge>
-                            {task.category && <Badge variant="outline" className="text-xs">{task.category}</Badge>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-center py-8">No tasks scheduled for today.</p>
-                  )
-                })()}
-              </CardContent>
-            </Card>
+          <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border bg-border">
+            {Array.from({length: Math.ceil(days.length/7)*7},(_,i)=>{
+              const day=days[i]
+              if(!day) return <div key={i} className="bg-muted"/>
+              const date=new Date(currentDate.getFullYear(),currentDate.getMonth(),day)
+              const items=getTasksForDate(date)
+              const isToday=localKey(date)===localKey(today)
+              return <button key={i} onClick={()=>handleDateClick(day)} aria-current={isToday?"date":undefined}
+                aria-label={monthName+" day "+day+", "+items.length+" tasks"}
+                className="flex h-16 min-w-0 flex-col items-center gap-1 bg-card p-1 transition-colors hover:bg-muted focus-visible:z-10 sm:h-28 sm:items-start sm:p-2">
+                <span className={isToday ? "grid size-6 place-items-center rounded-full bg-foreground text-xs text-background" : "grid size-6 place-items-center text-xs"}>{day}</span>
+                {!!items.length && <span className="rounded bg-emerald-100 px-1.5 text-xs text-emerald-900 sm:hidden">{items.length}</span>}
+                {items.slice(0,2).map(t=><span key={t.id} title={t.title} data-status={t.status} className="studio-event">{t.title}</span>)}
+                {items.length>2 && <span className="hidden text-[11px] text-muted-foreground sm:block">+{items.length-2} more</span>}
+              </button>
+            })}
           </div>
-        </div>
-
-        {/* Desktop Dialog for Task Preview */}
-        <Dialog open={isPreviewOpen && window.innerWidth >= 768} onOpenChange={setIsPreviewOpen}>
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Tasks for {selectedDateString}</DialogTitle>
-            </DialogHeader>
-            <TaskPreview />
-          </DialogContent>
-        </Dialog>
-
-        {/* Mobile Sheet for Task Preview */}
-        <Sheet open={isPreviewOpen && window.innerWidth < 768} onOpenChange={setIsPreviewOpen}>
-          <SheetContent side="bottom" className="h-[80vh]">
-            <SheetHeader>
-              <SheetTitle>Tasks for {selectedDateString}</SheetTitle>
-            </SheetHeader>
-            <div className="mt-4 overflow-y-auto">
-              <TaskPreview />
-            </div>
-          </SheetContent>
-        </Sheet>
+          <div className="flex flex-wrap gap-5 py-4 text-xs text-muted-foreground">
+            {["todo","in-progress","completed"].map(status=><span key={status} className="flex items-center gap-2"><i className="studio-event-key" data-status={status}/>{getStatusLabel(status)}</span>)}
+          </div>
+        </section>
+        <aside className="min-w-0 xl:border-l xl:pl-6">
+          <h2 className="text-xl">Today</h2>
+          <p className="mb-4 mt-1 text-sm text-muted-foreground">{today.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})}</p>
+          {!todayTasks.length && <StudioEmpty scene="calendar" title="No tasks due today">Select a date to review its schedule.</StudioEmpty>}
+          {[todayTasks,upcoming].map((group,i)=> <div key={i}>
+            {i===1 && group.length>0 && <h2 className="mb-3 mt-7 text-lg">Coming up</h2>}
+            {group.map(t=><button key={t.id} className="block w-full space-y-2 border-t py-4 text-left hover:bg-muted/50" onClick={()=>openDay(new Date(dayKey(t.due_date)+"T12:00"))}>
+              <span className="block text-sm font-medium [overflow-wrap:anywhere]">{t.title}</span>
+              <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <TaskPriority value={t.priority}/>{i===1 && formatDate(t.due_date)} {t.assignee} {t.category}
+              </span>
+            </button>)}
+          </div>)}
+        </aside>
       </div>
     </div>
-  )
+    <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+      <DialogContent className="max-h-[88dvh] w-[95vw] max-w-xl overflow-auto rounded-xl">
+        <DialogHeader className="pr-6 text-left">
+          <DialogTitle className="text-xl tracking-tight">{selectedDateString}</DialogTitle>
+          <DialogDescription>{selectedDateTasks.length} scheduled</DialogDescription>
+        </DialogHeader>
+        {!selectedDateTasks.length && <StudioEmpty scene="calendar" title="Nothing scheduled">No tasks are due on this date.</StudioEmpty>}
+        {selectedDateTasks.map(task=>{
+          const Status=task.status==="completed"?CheckCircle:task.status==="todo"?CircleDashed:Circle
+          return <article key={task.id} className="flex items-start gap-3 border-t pt-4">
+            <button onClick={()=>toggleTaskStatus(task.id,task.status)} aria-label={"Update status of "+task.title} title="Toggle status" className="mt-1 text-emerald-700"><Status size={18}/></button>
+            <div className="min-w-0 flex-1 space-y-2 [overflow-wrap:anywhere]">
+              <h3 className="font-semibold">{task.title}</h3>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <TaskPriority value={task.priority}/>{getStatusLabel(task.status)} {task.assignee} {task.category}
+              </div>
+              {task.description && <p className="whitespace-pre-wrap text-sm leading-6">{task.description}</p>}
+              <p className="text-xs text-muted-foreground">{task.created_at && "Created "+formatDate(task.created_at)}
+                {task.status!=="completed" && isOverdue(task.due_date) && <span className="ml-2 text-red-600">Overdue</span>}</p>
+            </div>
+          </article>
+        })}
+      </DialogContent>
+    </Dialog>
+  </div>
 }

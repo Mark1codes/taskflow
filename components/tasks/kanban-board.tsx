@@ -1,10 +1,10 @@
 "use client"
 
 import type React from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Person, dayKey, localKey } from "../core/studio"
+import { TaskPriority } from "./task-detail-modal"
 import { Button } from "@/components/ui/button"
-import { MoreHorizontal, User, Calendar, Plus, Timer, ListChecks, Clock, Lock } from "lucide-react"
+import { MoreHorizontal, Search, Circle, CircleDashed, CircleCheck, Calendar, Plus, Timer, ListChecks, Clock, Lock } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { TaskDetailModal } from "./task-detail-modal"
 import { useState } from "react"
@@ -16,6 +16,7 @@ interface Task {
   status: string
   priority: string
   due_date: string
+  task_assignees?: {user_name:string; status:string; user_id:string}[]
   assignee?: string
   category: string
   subtasks?: { id: string; title: string; completed: boolean }[]
@@ -24,6 +25,7 @@ interface Task {
 }
 
 interface KanbanBoardProps {
+  onAdd: () => void
   tasks: Task[]
   onUpdateTask: (taskId: string, updates: any) => void
   onStartFocus?: (task: any) => void
@@ -31,84 +33,82 @@ interface KanbanBoardProps {
 }
 
 const columns = [
-  { id: "todo",        title: "To Do",       count_bg: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",  header_bg: "bg-slate-50 dark:bg-slate-900/50",  border: "border-slate-200 dark:border-slate-800" },
-  { id: "in-progress", title: "In Progress", count_bg: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",    header_bg: "bg-blue-50 dark:bg-blue-950/20",   border: "border-blue-200 dark:border-blue-900/30"  },
-  { id: "completed",   title: "Done",        count_bg: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400", header_bg: "bg-emerald-50 dark:bg-emerald-950/20", border: "border-emerald-200 dark:border-emerald-900/30" },
+  { id: "todo", title: "To do", icon: CircleDashed, color: "text-muted-foreground" },
+  { id: "in-progress", title: "In progress", icon: Circle, color: "fill-amber-200 text-amber-500" },
+  { id: "completed", title: "Done", icon: CircleCheck, color: "text-emerald-600" },
 ]
 
-const priorityConfig: Record<string, string> = {
-  high:   "bg-red-50 text-red-600 border-red-100 dark:bg-red-950/30 dark:text-red-400 dark:border-red-900/30",
-  medium: "bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-900/30",
-  low:    "bg-slate-50 text-slate-500 border-slate-100 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
-}
-
-export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user }: KanbanBoardProps) {
+export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user, onAdd }: KanbanBoardProps) {
   const [viewingTask, setViewingTask] = useState<Task | null>(null)
-
-  const byStatus = (s: string) => tasks.filter(t => t.status === s)
-
+  const [query, setQuery] = useState("")
+  const [priority, setPriority] = useState("all")
+  const [target, setTarget] = useState("")
+  const today = localKey(new Date())
+  const filtered = tasks.filter(task =>
+    (priority === "all" || task.priority === priority) &&
+    [task.title, task.category, task.description, task.assignee, ...(task.task_assignees?.map(a => a.user_name) ?? [])]
+      .some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))
+  )
   const move = (taskId: string, status: string) => onUpdateTask(taskId, { status })
-
-  const onDragStart = (e: React.DragEvent, id: string) => e.dataTransfer.setData("text/plain", id)
-  const onDragOver  = (e: React.DragEvent) => e.preventDefault()
-  const onDrop      = (e: React.DragEvent, status: string) => {
+  const onDrop = (e: React.DragEvent, status: string) => {
     e.preventDefault()
-    move(e.dataTransfer.getData("text/plain"), status)
-  }
-
-  const fmt = (s: string) => {
-    if (!s) return null
-    try { return new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric" }) }
-    catch { return s }
+    setTarget("")
+    const id = e.dataTransfer.getData("text/plain")
+    if (tasks.some(t => t.id === id && t.status !== status)) move(id, status)
   }
 
   return (
-    <div className="p-4 sm:p-6 overflow-y-auto max-h-screen">
-      <div className="max-w-7xl mx-auto space-y-5">
-        <div className="flex items-center justify-between">
+    <div className="studio-page">
+      <div className="studio-wrap">
+        <header className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Kanban Board</h1>
-            <p className="text-sm text-slate-400 mt-0.5">{tasks.length} total tasks</p>
+            <h1>Board</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{filtered.length === tasks.length ? tasks.length : filtered.length + " of " + tasks.length} {tasks.length === 1 ? "task" : "tasks"}</p>
           </div>
+          <Button onClick={onAdd} className="gap-2 bg-foreground text-background hover:bg-foreground/85"><Plus size={16}/>Add task</Button>
+        </header>
+        <div className="my-6 flex flex-wrap items-center gap-3 border-y py-3">
+          <label className="flex min-w-0 flex-1 items-center gap-2 text-muted-foreground">
+            <Search size={16}/>
+            <input type="search" aria-label="Search board" placeholder="Search board" value={query} onChange={e => setQuery(e.target.value)}
+              className="h-9 w-full min-w-0 bg-transparent text-sm text-foreground focus-visible:outline-offset-2"/>
+          </label>
+          <select aria-label="Filter priority" value={priority} onChange={e => setPriority(e.target.value)} className="rounded-md border bg-card p-2 text-sm">
+            <option value="all">All priorities</option>
+            {["High","Medium","Low"].map(p => <option value={p.toLowerCase()} key={p}>{p}</option>)}
+          </select>
         </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid gap-4 lg:grid-cols-3">
           {columns.map(col => {
-            const colTasks = byStatus(col.id)
+            const items = filtered.filter(t => t.status === col.id)
             return (
-              <div key={col.id} className="flex flex-col">
-                {/* Column header */}
-                <div className={`flex items-center justify-between px-4 py-3 rounded-t-xl border-x border-t ${col.border} ${col.header_bg}`}>
-                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{col.title}</span>
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${col.count_bg}`}>
-                    {colTasks.length}
-                  </span>
-                </div>
-
-                {/* Drop zone */}
-                <div
-                  className={`flex-1 min-h-[500px] border-x border-b ${col.border} rounded-b-xl p-3 space-y-2 bg-white dark:bg-slate-950/50`}
-                  onDragOver={onDragOver}
-                  onDrop={e => onDrop(e, col.id)}
-                >
-                  {colTasks.map(task => (
-                    <div
-                      key={task.id}
-                      draggable
-                      onDragStart={e => onDragStart(e, task.id)}
-                      onClick={() => setViewingTask(task)}
-                      className="bg-white border border-slate-100 dark:bg-slate-900 dark:border-slate-800 rounded-lg p-3 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-blue-300 transition-all"
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200 leading-snug flex-1">
-                          {task.blocked_by_id && tasks.find(t => t.id === task.blocked_by_id && t.status !== 'completed') && (
-                            <Lock className="inline-block h-3.5 w-3.5 text-red-500 mr-1.5 -mt-0.5" />
-                          )}
-                          {task.title}
-                        </h3>
+              <section key={col.id} aria-label={col.title}
+                onDragOver={e => { e.preventDefault(); setTarget(col.id) }}
+                onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setTarget("") }}
+                onDrop={e => onDrop(e,col.id)}
+                className={target === col.id ? "studio-lane receiving" : "studio-lane"}>
+                <header className="flex items-center gap-2 px-2 pb-4 pt-2">
+                  <col.icon size={17} className={col.color}/>
+                  <h2 className="text-base">{col.title}</h2>
+                  <span className="rounded-md bg-foreground/5 px-2 py-0.5 text-xs tabular-nums">{items.length}</span>
+                  {col.id === "todo" && <button aria-label="Add to do" className="ml-auto rounded p-1 hover:bg-foreground/10" onClick={onAdd}><Plus size={16}/></button>}
+                </header>
+                {items.map(task => {
+                  const key = dayKey(task.due_date)
+                  const owner = task.task_assignees?.find(a => a.status === "accepted")
+                  const name = owner?.user_name || (task.assignee === "Me" ? user?.name : task.assignee)
+                  const steps = task.subtasks || []
+                  const done = steps.filter(s => s.completed).length
+                  return (
+                    <article key={task.id} draggable onDragEnd={() => setTarget("")}
+                      onDragStart={e => e.dataTransfer.setData("text/plain",task.id)}
+                      className="studio-ticket">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <TaskPriority value={task.priority}/>
+                        <span className="truncate">{task.category}</span>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild onClick={e => e.stopPropagation()}>
-                            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 text-slate-300 hover:text-slate-600">
+                            <Button aria-label="Task actions" variant="ghost" size="icon" className="relative z-10 ml-auto h-6 w-6 shrink-0 text-muted-foreground hover:text-slate-600">
                               <MoreHorizontal className="h-3.5 w-3.5" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -128,56 +128,30 @@ export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user }: KanbanB
                         </DropdownMenu>
                       </div>
 
-                      {task.description && (
-                        <p className="text-xs text-slate-400 line-clamp-2 mb-2">{task.description}</p>
-                      )}
 
-                      <div className="flex flex-wrap gap-1.5 mb-2">
-                        <Badge className={`text-[10px] border px-1.5 py-0 ${priorityConfig[task.priority] ?? priorityConfig["medium"]}`}>
-                          {task.priority}
-                        </Badge>
-                        {task.category && (
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-slate-500 border-slate-200 dark:text-slate-400 dark:border-slate-700 bg-transparent">
-                            {task.category}
-                          </Badge>
-                        )}
-                        {task.subtasks && task.subtasks.length > 0 && (
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-blue-500 border-blue-100 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-900/30 gap-1">
-                            <ListChecks className="h-3 w-3" />
-                            {task.subtasks.filter(s => s.completed).length}/{task.subtasks.length}
-                          </Badge>
-                        )}
-                        {task.time_spent_minutes ? (
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-amber-500 border-amber-100 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-900/30 gap-1">
-                            <Clock className="h-3 w-3" />
-                            {task.time_spent_minutes}m
-                          </Badge>
-                        ) : null}
-                      </div>
-
-                      <div className="flex items-center justify-between text-[10px] text-slate-400">
-                        {task.assignee && (
-                          <span className="flex items-center gap-1">
-                            <User className="h-3 w-3" /> {task.assignee}
-                          </span>
-                        )}
-                        {task.due_date && (
-                          <span className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3" /> {fmt(task.due_date)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-
-                  {colTasks.length === 0 && (
-                    <div className="flex flex-col items-center justify-center h-32 text-slate-300">
-                      <Plus className="h-6 w-6 mb-1" />
-                      <p className="text-xs">Drop tasks here</p>
-                    </div>
-                  )}
-                </div>
-              </div>
+                      <h3 className="mt-3 text-[15px] lg:text-[14px] font-semibold leading-snug tracking-tight">
+                        <button className="text-left [overflow-wrap:anywhere] after:absolute after:inset-0" onClick={() => setViewingTask(task)}>
+                          {task.blocked_by_id && tasks.some(t => t.id === task.blocked_by_id && t.status !== "completed") && <Lock className="mr-1 inline size-4" aria-label="Blocked"/>}
+                          {task.title}
+                        </button>
+                      </h3>
+                      {task.description && <p className="mt-1 line-clamp-2 break-words text-[13px] leading-5 text-muted-foreground">{task.description}</p>}
+                      {!!steps.length && <div className="mt-4 flex items-center gap-2 text-xs">
+                        <ListChecks size={14}/>{done}/{steps.length}
+                        <progress className="h-1 min-w-0 flex-1 accent-emerald-600" aria-label="Subtasks" value={done} max={steps.length}/>
+                      </div>}
+                      <footer className="mt-4 flex items-center gap-2 border-t pt-3 text-xs text-muted-foreground">
+                        {name && <><Person name={name} src={owner ? (owner.user_id === user?.id ? user?.avatar : undefined) : task.assignee === "Me" ? user?.avatar : undefined}/><span className="truncate">{name}</span></>}
+                        {!!task.time_spent_minutes && <span className="shrink-0"><Clock className="inline size-3"/> {task.time_spent_minutes}m</span>}
+                        {key && <time dateTime={key} data-late={key < today && task.status !== "completed"} className="ml-auto flex shrink-0 items-center gap-1 data-[late=true]:text-red-600">
+                          <Calendar size={13}/>{key === today ? "Today" : new Date(key+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"})}
+                        </time>}
+                      </footer>
+                    </article>
+                  )
+                })}
+                {!items.length && <p className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{query || priority !== "all" ? "No matching tasks" : "Drop tasks here"}</p>}
+              </section>
             )
           })}
         </div>

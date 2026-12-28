@@ -1,10 +1,12 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { CheckCircle2, Clock, TrendingUp, AlertTriangle, Calendar, ArrowUpRight, ArrowRight, Target, Sparkles, Activity } from "lucide-react"
+import { useState } from "react"
+import { Plus, Check } from "lucide-react"
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
+import { Button } from "@/components/ui/button"
+import { CompleteTaskDialog } from "@/components/tasks/complete-task-dialog"
+import { Person, dayKey, localKey } from "./studio"
 
 interface Task {
   id: string
@@ -12,6 +14,8 @@ interface Task {
   status: string
   priority: string
   due_date: string
+  completed_at?: string
+  task_assignees?: {user_name:string; status:string}[]
   assignee?: string
   category: string
   created_at: string
@@ -23,288 +27,143 @@ interface Task {
 interface DashboardProps {
   tasks: Task[]
   isLoading?: boolean
+  avatar?: string
+  name: string
+  onOpen: (id:string) => void
+  onUpdate: (id:string, changes:{status:string; completion_note?:string}) => Promise<void>
+  onAdd: () => void
 }
 
-const priorityConfig: Record<string, { label: string; class: string }> = {
-  high:   { label: "High",   class: "bg-red-50 text-red-600 border-red-100" },
-  medium: { label: "Medium", class: "bg-amber-50 text-amber-600 border-amber-100" },
-  low:    { label: "Low",    class: "bg-slate-50 text-slate-500 border-slate-100" },
-}
 
-const statusConfig: Record<string, { label: string; dot: string }> = {
-  completed:   { label: "Completed",   dot: "bg-emerald-500" },
-  "in-progress": { label: "In Progress", dot: "bg-blue-500" },
-  todo:        { label: "To Do",       dot: "bg-slate-400" },
-}
-
-function SkeletonCard() {
-  return (
-    <Card className="border border-slate-100">
-      <CardContent className="p-5 space-y-3">
-        <div className="h-4 w-24 bg-slate-100 rounded animate-pulse" />
-        <div className="h-8 w-16 bg-slate-100 rounded animate-pulse" />
-        <div className="h-3 w-32 bg-slate-100 rounded animate-pulse" />
-      </CardContent>
-    </Card>
-  )
-}
-
-export function Dashboard({ tasks, isLoading = false }: DashboardProps) {
-  if (isLoading) {
-    return (
-      <div className="p-6 space-y-6 max-w-7xl mx-auto">
-        <div className="h-7 w-36 bg-slate-100 rounded animate-pulse" />
-        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-          {[...Array(4)].map((_, i) => <SkeletonCard key={i} />)}
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          {[...Array(2)].map((_, i) => (
-            <Card key={i} className="border border-slate-100">
-              <CardContent className="p-5 space-y-3">
-                {[...Array(4)].map((_, j) => (
-                  <div key={j} className="h-10 bg-slate-100 rounded animate-pulse" />
-                ))}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
-  const total = tasks.length
-  const completed  = tasks.filter(t => t.status === "completed").length
-  const inProgress = tasks.filter(t => t.status === "in-progress").length
-  const todo       = tasks.filter(t => t.status === "todo").length
-  const rate       = total > 0 ? Math.round((completed / total) * 100) : 0
-
+export function Dashboard({tasks, name, avatar, isLoading, onOpen, onAdd, onUpdate}: DashboardProps) {
+  const [pending,setPending] = useState<Task | null>(null)
   const now = new Date()
-  const overdue = tasks.filter(t => {
-    if (!t.due_date || t.status === "completed") return false
-    return new Date(t.due_date) < now
-  }).length
-
-  const upcoming = tasks.filter(t => {
-    if (!t.due_date || t.status === "completed") return false
-    const d = new Date(t.due_date)
-    const week = new Date(now.getTime() + 7 * 86400000)
-    return d >= now && d <= week
-  }).slice(0, 5)
-
-  const recent = tasks.slice(0, 6)
-  const focusTasks = tasks.filter(t => t.status === "in-progress").slice(0, 3)
-
-  const fmt = (s: string) => {
-    try { return new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric" }) }
-    catch { return s }
-  }
-
-  const totalTimeSpent = tasks.reduce((acc, t) => acc + (t.time_spent_minutes || 0), 0)
-  const formattedTimeTracked = totalTimeSpent < 60 
-    ? `${totalTimeSpent.toFixed(1)}m` 
-    : `${(totalTimeSpent / 60).toFixed(1)}h`
-
-  const calcPercent = (val: number) => total > 0 ? `${Math.round((val / total) * 100)}%` : "0%"
-
-  const kpis = [
-    { label: "Total Tasks",      value: total,      sub: `${todo} to do`,          icon: CheckCircle2,   accent: "text-slate-600",  bg: "bg-slate-50", percent: calcPercent(todo), barColor: "bg-slate-400" },
-    { label: "In Progress",      value: inProgress, sub: "Active now",              icon: Target,         accent: "text-blue-600",   bg: "bg-blue-50", percent: calcPercent(inProgress), barColor: "bg-blue-500" },
-    { label: "Time Tracked",     value: formattedTimeTracked, sub: "Total focus time",  icon: Clock,          accent: "text-indigo-600", bg: "bg-indigo-50", percent: totalTimeSpent > 0 ? "100%" : "0%", barColor: "bg-indigo-500" },
-    { label: "Overdue",          value: overdue,    sub: "Need attention",          icon: AlertTriangle,  accent: "text-red-600",    bg: "bg-red-50", percent: calcPercent(overdue), barColor: "bg-red-500" },
-  ]
-
-  const chartData = Array.from({ length: 7 }).map((_, i) => {
-    const d = new Date(now)
-    d.setDate(d.getDate() - (6 - i))
-    
-    const dateStr = d.toISOString().split('T')[0]
-    const shortDayName = d.toLocaleDateString("en-US", { weekday: "short" })
-    
-    const newTasks = tasks.filter(t => t.created_at && t.created_at.startsWith(dateStr)).length
-    // Fallback to created_at if updated_at is missing for some reason
-    const completedTasks = tasks.filter(t => t.status === "completed" && ((t.updated_at && t.updated_at.startsWith(dateStr)) || (t.created_at && t.created_at.startsWith(dateStr)))).length
-
+  const today = localKey(now)
+  const scheduled = tasks.filter(t=>dayKey(t.due_date)===today)
+  const finished = (t:Task) => t.status==="completed"
+  const completed = tasks.filter(finished).length
+  const rate = tasks.length ? Math.round(completed/tasks.length*100) : 0
+  const upcoming = tasks.filter(t=>!finished(t) && dayKey(t.due_date)>today)
+    .sort((a,b)=>dayKey(a.due_date).localeCompare(dayKey(b.due_date))).slice(0,5)
+  const overdue = tasks.filter(t=>!finished(t) && t.due_date && dayKey(t.due_date)<today)
+  const minutes = tasks.reduce((sum,t)=>sum+(t.time_spent_minutes || 0),0)
+  const monday = new Date(now)
+  monday.setDate(now.getDate() - (now.getDay()+6)%7)
+  const data = Array.from({length:7},(_,i)=>{
+    const d = new Date(monday)
+    d.setDate(monday.getDate()+i)
+    const key = localKey(d)
     return {
-      date: shortDayName,
-      completed: completedTasks,
-      new: newTasks
+      day:d.toLocaleDateString("en-US",{weekday:"short"}),
+      future:key>today,
+      completed:tasks.filter(t=>finished(t) && dayKey(t.completed_at || t.updated_at)===key).length,
     }
   })
+  const peak = Math.max(1,...data.map(d=>d.completed))
+  const start = localKey(monday)
+  const end = localKey(new Date(monday.getFullYear(),monday.getMonth(),monday.getDate()+6))
+  const weekTasks = tasks.filter(t=>dayKey(t.due_date)>=start && dayKey(t.due_date)<=end)
+  const done = weekTasks.filter(finished).length
+  const percent = weekTasks.length ? Math.round(100*done/weekTasks.length) : 0
+  const metrics = [
+    ["Open tasks",tasks.length-completed],["Due today",scheduled.filter(t=>!finished(t)).length],
+    ["In progress",tasks.filter(t=>t.status==="in-progress").length],["Completed",completed]
+  ]
+  const trend = Array.from({length:7},(_,i)=>{
+    const d = new Date(now)
+    d.setDate(now.getDate()-6+i)
+    const key = localKey(d)
+    return {day:d.toLocaleDateString("en-US",{weekday:"short"}),
+      created:tasks.filter(t=>dayKey(t.created_at)===key).length,
+      completed:tasks.filter(t=>finished(t) && dayKey(t.completed_at||t.updated_at)===key).length}
+  })
 
-  const chartConfig = {
-    completed: {
-      label: "Completed Tasks",
-      color: "#2563EB",
-    },
-    new: {
-      label: "New Tasks",
-      color: "#94A3B8",
-    },
+  function owner(t:Task) {
+    return t.task_assignees?.find(a=>a.status==="accepted")?.user_name || t.assignee || name
   }
 
+  function rows(items:Task[]) {
+    return <div className="text-sm">
+      <div className="grid grid-cols-[1fr_78px] gap-3 border-b py-3 text-xs text-muted-foreground sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_76px_78px]">
+        <span className="pl-8">Task</span><span className="hidden sm:block">Assignee</span><span className="hidden sm:block">Due</span><span>Priority</span>
+      </div>
+      {items.map(t=><div key={t.id} className="flex items-center gap-3 border-b py-3.5 hover:bg-muted/40">
+        <button role="checkbox" aria-checked={finished(t)} aria-label={t.title}
+          onClick={()=>finished(t) ? onUpdate(t.id,{status:"todo"}) : setPending(t)}
+          className="grid size-[18px] shrink-0 place-items-center rounded-[4px] border border-neutral-400 hover:border-primary aria-checked:border-primary aria-checked:bg-primary aria-checked:text-white">
+          {finished(t) && <Check size={14}/>}
+        </button>
+        <button onClick={()=>onOpen(t.id)} className="grid min-w-0 flex-1 grid-cols-[1fr_78px] items-center gap-3 text-left sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_76px_78px]">
+          <span className={finished(t) ? "truncate line-through" : "truncate font-medium"}>{t.title}</span>
+          <span className="hidden items-center gap-2 sm:flex"><Person name={owner(t)} src={owner(t)===name ? avatar : undefined}/><span className="truncate text-xs">{owner(t)}</span></span>
+          <span className="hidden text-xs sm:block">{dayKey(t.due_date)===today ? "Today" : dayKey(t.due_date) ? new Date(dayKey(t.due_date)+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}) : "No date"}</span>
+          <span className={"w-fit rounded-md px-2 py-1 text-xs capitalize "+(t.priority==="high"?"bg-red-100 text-red-900":t.priority==="medium"?"bg-amber-100 text-amber-950":"bg-emerald-100 text-emerald-900")}>{t.priority}</span>
+        </button>
+      </div>)}
+    </div>
+  }
+
+  if (isLoading && !tasks.length) return <div className="studio-page" role="status">Loading tasks...</div>
   return (
-    <div className="h-full overflow-y-auto bg-[#f7f9fc] dark:bg-slate-950">
-      <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
-
-        {/* Header */}
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-end">
+    <div className="studio-page">
+      <div className="studio-wrap">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">Workspace overview</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-white">Your workspace at a glance</h1>
-            <p className="mt-1 text-sm text-slate-500">A clear view of what is moving, what is next, and what needs attention.</p>
+            <h1>Good {now.getHours()<12 ? "morning" : now.getHours()<18 ? "afternoon" : "evening"}{name.trim() && ", "+name.trim().split(/\s+/)[0]}.</h1>
+            <p className="studio-date mt-2 text-base font-normal tracking-tight text-muted-foreground sm:text-lg">{now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</p>
           </div>
-          <div className="flex items-center gap-3"><span className="hidden text-xs text-slate-400 sm:block">{now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span><Badge variant="outline" className="h-8 border-slate-200 bg-white px-3 text-xs font-medium text-slate-600">{total} total tasks</Badge></div>
+          <Button onClick={onAdd} className="gap-2 px-5"><Plus size={16}/>Add task</Button>
         </div>
-
-        {/* KPI row */}
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          {kpis.map((k, i) => {
-            const Icon = k.icon
-            return (
-              <Card key={i} className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-                <CardContent className="p-4 sm:p-5">
-                  <div className="flex items-start justify-between">
-                    <span className="text-xs font-medium text-slate-500">{k.label}</span>
-                    <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${k.bg}`}>
-                      <Icon className={`h-4 w-4 ${k.accent}`} />
-                    </div>
-                  </div>
-                  <div className="mt-3 text-2xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-white sm:text-3xl">{k.value}</div>
-                  <div className="mt-3 text-xs text-slate-400">{k.sub}</div>
-                  <div className="mt-4 h-1 overflow-hidden rounded-full bg-slate-100">
-                    <div className={`h-full rounded-full transition-all duration-500 ${k.barColor}`} style={{ width: k.percent }} />
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
+        <dl className="my-9 grid grid-cols-2 gap-y-6 sm:grid-cols-4">
+          {metrics.map(([label,value])=><div key={label} className="flex flex-col-reverse border-l pl-5 odd:border-0 odd:pl-0 sm:odd:border-l sm:odd:pl-8 sm:pl-8 sm:first:!border-0 sm:first:!pl-0">
+            <dt className="mt-1 text-sm">{label}</dt><dd className="font-display text-4xl font-semibold tracking-tight">{value}</dd>
+          </div>)}
+        </dl>
+        <div className="grid gap-7 border-y py-7 min-[1080px]:grid-cols-[minmax(0,1fr)_30%]">
+          <section className="min-w-0">
+            <h2 className="text-3xl">Today</h2>
+            <p className="mb-3 mt-1 text-sm text-muted-foreground">{scheduled.length} {scheduled.length===1?"task":"tasks"} &middot; {now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}</p>
+            {scheduled.length ? rows(scheduled) : <div className="studio-empty border-t">No tasks due today.<button onClick={onAdd} className="underline">Add a task</button></div>}
+          </section>
+          <section className="min-w-0 border-t pt-6 min-[1080px]:border-l min-[1080px]:border-t-0 min-[1080px]:pl-7 min-[1080px]:pt-0">
+            <div className="flex items-center justify-between"><h2 className="text-xl">Progress</h2><span className="text-sm text-muted-foreground">This week</span></div>
+            <div className="relative mx-auto my-5 grid size-40 place-items-center p-[10px]" aria-label="Completion of tasks due this week">
+              <svg viewBox="0 0 160 160" className="absolute inset-0 -rotate-90" aria-hidden="true">
+                <circle cx="80" cy="80" r="75" fill="none" stroke="#dde9e3" strokeWidth="10"/>
+                {percent>0 && <circle cx="80" cy="80" r="75" fill="none" stroke="#258057" strokeWidth="10" strokeLinecap="round" pathLength="100" strokeDasharray={percent+" 100"}/>}
+              </svg>
+              <div className="flex size-full flex-col items-center justify-center rounded-full bg-card">
+                <strong className="font-display text-4xl tracking-tight">{percent}%</strong><span className="text-sm">{done} of {weekTasks.length}</span>
+              </div>
+            </div>
+            <h3 className="font-medium">Week trend</h3>
+            <div className="mt-3 grid grid-cols-7 text-center text-xs">
+              {data.map(d=><div key={d.day} title={d.day+" - "+d.completed+" completed"}>
+                <div className="mb-2 flex h-14 items-end justify-center border-b"><span className={"w-4 rounded-t-sm "+(d.future?"bg-[#d9e7df]":"bg-[#298359]")} style={{height:Math.max(2,d.completed/peak*100)+"%"}}/></div>
+                {d.day}
+              </div>)}
+            </div>
+          </section>
         </div>
-
-        {/* Analytics Graph */}
-        <Card className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] dark:border-slate-800 dark:bg-slate-900">
-          <CardHeader className="border-b border-slate-100 px-5 py-4 sm:px-6 flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <Activity className="h-4 w-4 text-blue-600" />
-              Productivity Trend
-            </CardTitle>
-            <Badge variant="secondary" className="bg-slate-100 text-slate-600 font-normal hover:bg-slate-100">Last 7 days</Badge>
-          </CardHeader>
-          <CardContent className="p-5 sm:p-6 pb-2">
-            <ChartContainer config={chartConfig} className="h-[280px] w-full">
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="fillCompleted" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--color-completed)" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="var(--color-completed)" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="fillNew" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--color-new)" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="var(--color-new)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={12} fontSize={12} tickFormatter={(value) => value.slice(0, 3)} stroke="#94a3b8" />
-                <YAxis tickLine={false} axisLine={false} tickMargin={12} fontSize={12} stroke="#94a3b8" />
-                <ChartTooltip content={<ChartTooltipContent indicator="line" />} cursor={{ stroke: '#cbd5e1', strokeWidth: 1, strokeDasharray: '4 4' }} />
-                <Area type="monotone" dataKey="new" stroke="var(--color-new)" fillOpacity={1} fill="url(#fillNew)" strokeWidth={2} activeDot={{ r: 4, fill: "var(--color-new)", stroke: "#fff", strokeWidth: 2 }} />
-                <Area type="monotone" dataKey="completed" stroke="var(--color-completed)" fillOpacity={1} fill="url(#fillCompleted)" strokeWidth={2} activeDot={{ r: 4, fill: "var(--color-completed)", stroke: "#fff", strokeWidth: 2 }} />
+        <div className="my-8 grid gap-8 xl:grid-cols-2">
+          <section className="min-w-0"><h2 className="text-2xl">Upcoming deadlines</h2>{upcoming.length ? rows(upcoming) : <p className="mt-3 text-sm text-muted-foreground">No upcoming deadlines.</p>}</section>
+          <section className="min-w-0"><h2 className="text-2xl">Last seven days</h2>
+            <p className="mt-2 text-sm text-muted-foreground">{rate}% complete overall &middot; {minutes.toFixed(0)} minutes focused</p>
+            <ChartContainer config={{completed:{label:"Completed",color:"#258057"},created:{label:"Created",color:"#999"}}} className="mt-4 h-40 w-full">
+              <AreaChart data={trend} margin={{left:-32,right:12,top:8}}>
+                <CartesianGrid vertical={false}/><XAxis dataKey="day" tickLine={false} axisLine={false}/><YAxis allowDecimals={false} axisLine={false} tickLine={false}/>
+                <ChartTooltip content={<ChartTooltipContent/>}/>
+                <Area dataKey="created" stroke="#999" fill="none" strokeDasharray="4 4"/>
+                <Area type="monotone" dataKey="completed" stroke="#258057" fill="#258057" fillOpacity={0.09}/>
               </AreaChart>
             </ChartContainer>
-          </CardContent>
-        </Card>
-
-        {/* Completion bar */}
-        <div className="grid gap-5 xl:grid-cols-[1.45fr_0.85fr]">
-        <Card className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] dark:border-slate-800 dark:bg-slate-900">
-          <CardContent className="p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-3">
-              <div><span className="flex items-center gap-2 text-sm font-semibold text-slate-950"><Target className="h-4 w-4 text-blue-600" /> Delivery health</span><p className="mt-1 text-xs text-slate-400">Your current workload at a glance</p></div>
-              <span className="text-2xl font-semibold tracking-[-0.04em] text-slate-950">{rate}%</span>
-            </div>
-            <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full bg-blue-600 rounded-full transition-all duration-700"
-                style={{ width: `${rate}%` }}
-              />
-            </div>
-            <div className="mt-6 grid grid-cols-3 divide-x divide-slate-100">
-              {[
-                { label: "To Do", count: todo, color: "bg-slate-400" },
-                { label: "In Progress", count: inProgress, color: "bg-blue-500" },
-                { label: "Completed", count: completed, color: "bg-emerald-500" },
-              ].map(s => (
-                <div key={s.label} className="pl-4 first:pl-0">
-                  <div className="text-xl font-semibold text-slate-950">{s.count}</div>
-                  <span className="mt-1 block text-xs text-slate-500">{s.label}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="relative overflow-hidden border-blue-100 bg-gradient-to-br from-blue-50/50 to-white text-slate-900 shadow-sm"><div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-blue-500/5 blur-3xl" /><CardContent className="relative z-10 flex h-full flex-col justify-between p-5 sm:p-6"><div><div className="flex items-center justify-between"><span className="flex items-center gap-2 text-xs font-medium text-blue-600"><Sparkles className="h-4 w-4" /> Focus signal</span><span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] text-blue-600">Live</span></div><h2 className="mt-8 max-w-xs text-xl font-semibold leading-tight tracking-[-0.03em]">{focusTasks.length > 0 ? "Keep the momentum going." : "Your next move starts here."}</h2><p className="mt-3 text-sm leading-6 text-slate-500">{focusTasks.length > 0 ? `${focusTasks.length} active ${focusTasks.length === 1 ? "task" : "tasks"} need your attention.` : "Create a task to give your day a clear direction."}</p></div><div className="mt-8 flex items-start flex-col border-t border-slate-100 pt-4 text-xs text-slate-500"><span className="truncate pr-3 font-medium text-slate-700">{focusTasks.length > 0 ? focusTasks[0].title : "No active tasks"}</span></div></CardContent></Card>
+          </section>
         </div>
-
-        <div className="grid gap-4 lg:grid-cols-2">
-          {/* Upcoming */}
-          <Card className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
-            <CardHeader className="border-b border-slate-100 px-5 py-4 sm:px-6">
-              <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-slate-400" />
-                Due this week
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {upcoming.length > 0 ? (
-                <div className="divide-y divide-slate-50">
-                  {upcoming.map(task => (
-                    <div key={task.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50 transition-colors">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-slate-800 truncate">{task.title}</p>
-                        <p className="text-xs text-slate-400 mt-0.5">Due {fmt(task.due_date)}</p>
-                      </div>
-                      <Badge className={`text-xs border ml-3 shrink-0 ${priorityConfig[task.priority]?.class ?? "bg-slate-50 text-slate-500 border-slate-100"}`}>
-                        {task.priority}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="px-5 py-8 text-center text-sm text-slate-400">No tasks due this week 🎉</div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Recent tasks */}
-          <Card className="border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
-            <CardHeader className="border-b border-slate-100 px-5 py-4 sm:px-6">
-              <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                <ArrowUpRight className="h-4 w-4 text-slate-400" />
-                Recent tasks
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {recent.length > 0 ? (
-                <div className="divide-y divide-slate-50">
-                  {recent.map(task => {
-                    const sc = statusConfig[task.status] ?? { label: task.status, dot: "bg-slate-400" }
-                    return (
-                      <div key={task.id} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 transition-colors">
-                        <div className={`w-2 h-2 rounded-full shrink-0 ${sc.dot}`} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-800 truncate">{task.title}</p>
-                          <p className="text-xs text-slate-400">{sc.label} · {task.category}</p>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-                <div className="px-5 py-8 text-center text-sm text-slate-400">No tasks yet — create your first one!</div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+        {overdue.length>0 && <section className="mb-8"><h2 className="text-2xl">Overdue</h2>{rows(overdue)}</section>}
+        {tasks.length>0 && <section><h2 className="text-2xl">Recent tasks</h2>{rows(tasks.slice(0,6))}</section>}
       </div>
+      <CompleteTaskDialog isOpen={!!pending} taskTitle={pending?.title || ""} onClose={()=>setPending(null)}
+        onConfirm={async note=>{if(pending) await onUpdate(pending.id,{status:"completed",...(note ? {completion_note:note} : {})})}}/>
     </div>
   )
 }

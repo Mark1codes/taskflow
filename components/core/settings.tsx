@@ -26,12 +26,12 @@ export function Settings({ user }: SettingsProps) {
   const [saved, setSaved] = useState(false)
   const [notifications, setNotifications] = useState({ email: true, push: false, desktop: true })
   const [preferences, setPreferences] = useState({ timezone: "UTC+8", defaultPriority: "medium", defaultAssignee: "", autoAssignDueDates: false })
-  const [colorTheme, setColorTheme] = useState("blue")
+  const [colorTheme, setColorTheme] = useState("neutral")
 
   useEffect(() => {
     if (user?.name) setPreferences(p => ({ ...p, defaultAssignee: p.defaultAssignee || user.name }))
     // Load theme from localStorage
-    const savedTheme = localStorage.getItem("taskflow-color-theme") || "blue"
+    const savedTheme = localStorage.getItem("taskflow-color-theme") || "neutral"
     setColorTheme(savedTheme)
     document.documentElement.setAttribute("data-theme", savedTheme)
   }, [user])
@@ -47,22 +47,21 @@ export function Settings({ user }: SettingsProps) {
     setTimeout(() => setSaved(false), 2500)
   }
 
-  const section = "overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.03)] dark:border-slate-800 dark:bg-slate-900"
+  const section = "overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
   const sectionHeader = "border-b border-slate-100 bg-slate-50/60 px-5 py-4 dark:border-slate-800 dark:bg-slate-950/50"
   const sectionBody = "space-y-5 bg-white px-5 py-5 dark:bg-slate-900"
   const rowBetween = "flex items-center justify-between"
   const labelMain = "text-sm font-medium text-slate-800 dark:text-slate-100"
-  const labelSub  = "text-xs text-slate-400 mt-0.5"
+  const labelSub  = "text-xs text-slate-500 mt-0.5"
 
   return (
-    <div className="h-full overflow-y-auto bg-[#f7f9fc] dark:bg-slate-950">
+    <div className="h-full overflow-y-auto bg-white dark:bg-slate-950">
       <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6 lg:p-8">
 
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">Workspace controls</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-slate-950 dark:text-white">Settings</h1>
+            <h1 className="text-3xl leading-tight text-foreground">Settings</h1>
             <p className="mt-1 text-sm text-slate-500">Manage how TaskFlow fits your working style.</p>
           </div>
           <Button onClick={handleSave} className="h-9 gap-2 bg-blue-600 text-white hover:bg-blue-700">
@@ -110,7 +109,8 @@ export function Settings({ user }: SettingsProps) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="blue">Indigo Blue (default)</SelectItem>
+                  <SelectItem value="neutral">Neutral (default)</SelectItem>
+                  <SelectItem value="blue">Indigo Blue</SelectItem>
                   <SelectItem value="slate">Slate</SelectItem>
                   <SelectItem value="emerald">Emerald</SelectItem>
                   <SelectItem value="violet">Violet</SelectItem>

@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react"
 import { Sidebar } from "@/components/layout/sidebar"
-import { BrandLogo } from "@/components/layout/brand-logo"
+import "./studio.css"
+import { Person } from "./studio"
 import { Dashboard } from "@/components/core/dashboard"
 import { TaskList } from "@/components/tasks/task-list"
 import { SharedTasks } from "@/components/tasks/shared-tasks"
@@ -11,8 +12,6 @@ import { Calendar } from "@/components/tasks/calendar-view"
 import { KanbanBoard } from "@/components/tasks/kanban-board"
 import { Settings } from "@/components/core/settings"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +20,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet"
-import { LogOut, User, SettingsIcon, Menu } from "lucide-react"
+import { LogOut, User, SettingsIcon, Menu, Search, Bell, ChevronDown } from "lucide-react"
 import { ProfilePage } from "@/components/core/profile-page"
 import { CommandPalette } from "@/components/core/command-palette"
 import { AIAssistant } from "@/components/ai/ai-assistant"
@@ -83,7 +82,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
   const [searchOpen, setSearchOpen] = useState(false)
 
   const handleViewTaskFromInbox = (task: Task) => {
-    const isShared = task.user_id !== currentUser?.id || (task.task_assignees?.length || 0) > 0;
+    const isShared = task.user_id !== currentUser?.id;
     setActiveView(isShared ? "shared-tasks" : "tasks");
     setOpenTaskId(task.id);
   }
@@ -129,7 +128,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
   }, [initialUser?.id])
   // Load color theme
   useEffect(() => {
-    const savedTheme = localStorage.getItem("taskflow-color-theme") || "blue"
+    const savedTheme = localStorage.getItem("taskflow-color-theme") || "neutral"
     document.documentElement.setAttribute("data-theme", savedTheme)
   }, [])
 
@@ -465,19 +464,19 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
   const renderContent = () => {
     switch (activeView) {
       case "dashboard":
-        return <Dashboard tasks={tasks} isLoading={isLoading} />
+        return <Dashboard onOpen={id => { const task = tasks.find(t => t.id === id); if (task) handleViewTaskFromInbox(task) }} onUpdate={updateTask} name={currentUser.name} avatar={currentUser.avatar} onAdd={() => handleViewChange("add-task")} tasks={tasks} isLoading={isLoading} />
       case "inbox":
-        return <Inbox tasks={tasks} user={currentUser} onUpdateTask={updateTask} onViewTask={handleViewTaskFromInbox} />
+        return <Inbox loadingTasks={isLoading && tasks.length === 0} tasks={tasks} user={currentUser} readKeys={readInboxTaskIds} onViewTask={handleViewTaskFromInbox} />
       case "add-task":
         return <AddTask tasks={tasks} onAddTask={addTask} onBack={() => setActiveView("tasks")} user={currentUser} />
       case "tasks":
-        return <TaskList tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={setFocusedTask} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
+        return <TaskList onAdd={() => handleViewChange("add-task")} onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={setFocusedTask} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
       case "shared-tasks":
-        return <SharedTasks tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={setFocusedTask} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
+        return <SharedTasks onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={setFocusedTask} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
       case "calendar":
         return <Calendar tasks={getCalendarTasks()} onUpdateTask={updateTask} />
       case "kanban":
-        return <KanbanBoard tasks={tasks} onUpdateTask={updateTask} onStartFocus={setFocusedTask} user={currentUser} />
+        return <KanbanBoard onAdd={() => handleViewChange("add-task")} tasks={tasks} onUpdateTask={updateTask} onStartFocus={setFocusedTask} user={currentUser} />
       case "activity":
         return <ActivityFeed user={currentUser} />
       case "invitations":
@@ -498,7 +497,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
       case "smart-suggestions":
         return <AIWorkPlanner tasks={tasks} mode="suggestions" />
       default:
-        return <Dashboard tasks={tasks} isLoading={isLoading} />
+        return <Dashboard onOpen={id => { const task = tasks.find(t => t.id === id); if (task) handleViewTaskFromInbox(task) }} onUpdate={updateTask} name={currentUser.name} avatar={currentUser.avatar} onAdd={() => handleViewChange("add-task")} tasks={tasks} isLoading={isLoading} />
     }
   }
 
@@ -533,7 +532,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
 
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
-    <div className="flex h-screen bg-slate-50 overflow-hidden dark:bg-slate-950">
+    <div className="studio flex h-dvh overflow-hidden bg-white dark:bg-slate-950">
       {/* Desktop sidebar */}
       <div className="hidden lg:block shrink-0">
         <Sidebar activeView={activeView} onViewChange={handleViewChange} invitationsCount={pendingInvitations.length} inboxCount={inboxCount} onOpenSearch={() => setSearchOpen(true)} />
@@ -541,7 +540,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top header */}
-        <header className="h-16 border-b border-slate-200 bg-white px-4 sm:px-6 flex items-center justify-between shrink-0 dark:border-slate-800 dark:bg-slate-900">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b px-3 sm:px-7">
           <div className="flex items-center gap-3">
             {/* Mobile sidebar */}
             <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
@@ -555,7 +554,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
                   <span className="sr-only">Toggle menu</span>
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="p-0 w-60 border-0">
+              <SheetContent side="left" className="studio w-60 border-0 p-0">
                 <SheetHeader className="sr-only">
                   <SheetTitle>Navigation Menu</SheetTitle>
                   <SheetDescription>Mobile sidebar menu</SheetDescription>
@@ -565,33 +564,33 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
             </Sheet>
 
 
-            <h1 className="text-base font-semibold text-slate-900 dark:text-white ml-2">{viewLabel(activeView)}</h1>
+            <span className="sr-only">{viewLabel(activeView)}</span>
+            <button onClick={() => setSearchOpen(true)} aria-label="Search tasks and commands" className="flex h-9 w-[38vw] max-w-lg items-center gap-2 rounded-md border bg-card px-3 text-sm text-muted-foreground hover:bg-muted">
+              <Search size={16} className="shrink-0"/><span className="truncate">Search tasks and commands...</span>
+            </button>
             {activeView === "calendar" && (
-              <span className="hidden sm:inline text-xs text-slate-400 border border-slate-200 px-2 py-0.5 rounded-full dark:border-slate-800">
+              <span className="hidden sm:inline text-xs text-slate-500 border border-slate-200 px-2 py-0.5 rounded-full dark:border-slate-800">
                 {getCalendarTasks().length} scheduled
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:block text-sm text-slate-500">
-              {currentUser.name}
-            </span>
+          <div className="flex items-center gap-2 sm:gap-5">
+            <button onClick={() => handleViewChange("inbox")} aria-label={"Inbox, " + inboxCount + " unread"} className="relative rounded-md p-2 hover:bg-muted">
+              <Bell size={19}/>{inboxCount > 0 && <span className="absolute right-1 top-1 size-2 rounded-full bg-primary"/>}
+            </button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="relative h-8 w-8 rounded-full ring-2 ring-slate-200 hover:ring-blue-500 transition-all">
-                  <Avatar className="h-8 w-8">
-                    <AvatarImage src={currentUser.avatar || undefined} alt={currentUser.name} referrerPolicy="no-referrer" className="object-cover" />
-                    <AvatarFallback className={currentUser.avatar ? "bg-slate-100 dark:bg-slate-800" : "text-xs bg-blue-600 text-white font-medium"}>
-                      {currentUser.avatar ? <Skeleton className="h-full w-full rounded-full" /> : currentUser.name.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
+                <button aria-label="Account menu" className="flex items-center gap-3 border-l pl-4 text-sm">
+                  <Person name={currentUser.name} src={currentUser.avatar}/>
+                  <span className="hidden max-w-40 truncate sm:block">{currentUser.name}</span>
+                  <ChevronDown size={15}/>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-52" align="end" forceMount>
                 <div className="px-3 py-2 border-b border-slate-100">
                   <p className="font-semibold text-sm text-slate-900">{currentUser.name}</p>
-                  <p className="text-xs text-slate-400 truncate">{currentUser.email}</p>
+                  <p className="text-xs text-slate-500 truncate">{currentUser.email}</p>
                 </div>
                 <div className="py-1">
                   <DropdownMenuItem onClick={() => handleViewChange("settings")} className="gap-2">
@@ -614,7 +613,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-hidden bg-slate-50 dark:bg-slate-950">{renderContent()}</main>
+        <main className="min-h-0 flex-1 overflow-hidden">{renderContent()}</main>
       </div>
     </div>
     

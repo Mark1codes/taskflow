@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react"
 import supabase from '@/utils/supabase'
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Person, dayLabel, dayKey } from "../core/studio"
 import { Paperclip, Send, Loader2, FileText, Image as ImageIcon, X } from "lucide-react"
 
 interface Attachment {
@@ -25,13 +25,6 @@ interface Comment {
 interface TaskCommentsProps {
   taskId: string
   currentUser: any
-}
-
-function avatarColor(name: string) {
-  const colors = ['bg-blue-500', 'bg-violet-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-cyan-500', 'bg-pink-500']
-  let hash = 0
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash)
-  return colors[Math.abs(hash) % colors.length]
 }
 
 export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
@@ -200,12 +193,8 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
   }
 
   return (
-    <div className="flex flex-col border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/50 dark:bg-slate-900/50 mt-4">
-      {/* Comments List */}
-      <div 
-        ref={scrollRef}
-        className="flex-1 max-h-[300px] overflow-y-auto p-4 space-y-4 min-h-[100px]"
-      >
+    <div className="studio-thread">
+      <div ref={scrollRef} className="studio-messages">
         {isLoading ? (
           <div className="flex justify-center items-center h-20 text-slate-400">
             <Loader2 className="w-5 h-5 animate-spin" />
@@ -240,31 +229,17 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
             if (!Array.isArray(parsedAttachments)) parsedAttachments = []
 
             return (
-              <div key={comment.id} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : ''}`}>
-                <Avatar className="h-8 w-8 ring-2 ring-white dark:ring-slate-950 shrink-0">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt={commentName} className="object-cover" />}
-                  <AvatarFallback className={`${avatarColor(commentName)} text-white text-xs`}>
-                    {commentName.substring(0, 2).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                
-                <div className={`flex flex-col max-w-[80%] ${isMe ? 'items-end' : 'items-start'}`}>
-                  <div className="flex items-baseline gap-2 mb-1 px-1">
-                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                      {isMe ? 'You' : commentName}
-                    </span>
-                    <span className="text-[10px] text-slate-400">
-                      {new Date(comment.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
+              <div key={comment.id} className="flex gap-3 text-sm">
+                <Person name={commentName || "User"} src={avatarUrl}/>
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-medium">{isMe ? "You" : commentName}</span>
+                    <time className="text-xs text-muted-foreground" dateTime={comment.created_at}>
+                      {dayLabel(dayKey(comment.created_at))} {new Date(comment.created_at).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}
+                    </time>
                   </div>
-                  
-                  <div className={`p-3 rounded-2xl text-sm whitespace-pre-wrap shadow-sm ${
-                    isMe 
-                      ? 'bg-blue-600 text-white rounded-tr-sm' 
-                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-100 dark:border-slate-700 rounded-tl-sm'
-                  }`}>
+                  <div className="whitespace-pre-wrap leading-relaxed text-foreground/80">
                     {comment.content}
-                    
                     {/* Render Attachments */}
                     {parsedAttachments.length > 0 && (
                       <div className="mt-2 space-y-2">
@@ -274,9 +249,7 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
                             href={att.url} 
                             target="_blank" 
                             rel="noopener noreferrer"
-                            className={`flex items-center gap-2 p-2 rounded-lg text-xs ${
-                              isMe ? 'bg-blue-700/50 hover:bg-blue-700' : 'bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-700'
-                            } transition-colors`}
+                            className="flex items-center gap-2 rounded-md border bg-card p-2 text-xs hover:bg-muted"
                           >
                             {(att.type || '').startsWith('image/') ? (
                               <ImageIcon className="w-4 h-4 shrink-0" />
@@ -297,7 +270,7 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
       </div>
       
       {/* Input Area */}
-      <div className="p-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 relative">
+      <div className="studio-compose">
         {/* Attachment Previews */}
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
@@ -319,8 +292,8 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
         <div className="flex items-end gap-2">
           <div className="flex-1 relative">
             <Textarea 
-              placeholder="Write a comment..." 
-              className="min-h-[44px] max-h-[120px] resize-none pr-10 py-3 text-sm bg-slate-50/50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 focus-visible:ring-1 focus-visible:ring-blue-500 rounded-xl"
+              aria-label="Write a comment" placeholder="Write a comment..." 
+              className="min-h-9 resize-none border-0 bg-transparent py-2 pl-1 pr-10 text-sm shadow-none focus-visible:ring-0"
               rows={1}
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
@@ -340,16 +313,16 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
             />
             <button 
               type="button"
-              className="absolute right-2 bottom-2 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-              onClick={() => fileInputRef.current?.click()}
+              className="absolute right-1 bottom-1 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+              aria-label="Attach files" onClick={() => fileInputRef.current?.click()}
             >
               <Paperclip className="w-4 h-4" />
             </button>
           </div>
           <Button 
-            onClick={handleSubmit}
+            aria-label="Send comment" onClick={handleSubmit}
             disabled={isSubmitting || isUploading || (!newComment.trim() && attachments.length === 0)}
-            className="h-[44px] w-[44px] rounded-xl p-0 shrink-0 bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
+            className="h-9 w-9 rounded-md p-0 shrink-0 bg-foreground hover:bg-foreground/85 text-background"
           >
             {isSubmitting || isUploading ? (
               <Loader2 className="w-4 h-4 animate-spin" />

@@ -56,31 +56,15 @@ export function ResetPasswordPage({ onSuccess }: ResetPasswordPageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa] lg:grid lg:grid-cols-[minmax(360px,0.85fr)_1.15fr]">
-      <aside className="relative hidden overflow-hidden bg-[#0b111b] p-10 text-white lg:flex lg:flex-col">
-        <div className="absolute inset-0 opacity-30 [background-image:linear-gradient(to_right,#64748b_1px,transparent_1px),linear-gradient(to_bottom,#64748b_1px,transparent_1px)] [background-size:64px_64px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        <div className="relative z-10"><BrandLogo className="w-[130px]" light /></div>
-        <div className="relative z-10 mt-auto max-w-md pb-8">
-          <div className="mb-7 flex items-center gap-3 text-[10px] uppercase tracking-[0.22em] text-emerald-400">
-            <span className="h-px w-8 bg-emerald-500" />
-            Identity Verified
-          </div>
-          <h2 className="text-4xl font-semibold leading-[1.05] tracking-[-0.06em]">
-            Set your new<br />password.
-          </h2>
-          <p className="mt-6 max-w-sm text-sm leading-7 text-slate-400">
-            Please choose a strong password. You'll use this to access your workspace from now on.
-          </p>
-        </div>
-      </aside>
+    <div className="min-h-screen bg-slate-50">
       <main className="flex min-h-screen items-center justify-center px-5 py-8 sm:px-10">
-        <div className="w-full max-w-[430px]">
-          <div className="mb-12 flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">TASKFLOW / RESET</span>
+        <div className="w-full max-w-[476px] rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
+          <div className="mb-9 flex items-center justify-between">
+            <BrandLogo className="w-[110px]" />
           </div>
           
           <div className="mb-9">
-            <h1 className="text-3xl font-semibold tracking-[-0.055em] text-slate-950">Update password</h1>
+            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-slate-950">Update password</h1>
             <p className="mt-3 text-sm leading-6 text-slate-500">
               Enter and confirm your new password to secure your account.
             </p>
@@ -90,7 +74,7 @@ export function ResetPasswordPage({ onSuccess }: ResetPasswordPageProps) {
           
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <Label htmlFor="password" className="text-sm font-medium text-slate-800">
                 New Password
               </Label>
               <div className="relative">
@@ -124,7 +108,7 @@ export function ResetPasswordPage({ onSuccess }: ResetPasswordPageProps) {
             </div>
             
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword" className="text-xs font-medium uppercase tracking-wider text-slate-500">
+              <Label htmlFor="confirmPassword" className="text-sm font-medium text-slate-800">
                 Confirm Password
               </Label>
               <div className="relative">
@@ -141,7 +125,7 @@ export function ResetPasswordPage({ onSuccess }: ResetPasswordPageProps) {
               </div>
             </div>
             
-            <Button type="submit" className="h-12 w-full rounded-md bg-blue-600 text-sm font-medium text-white shadow-[0_8px_20px_rgba(41,122,255,0.18)] hover:bg-blue-700" disabled={isLoading || !password || !confirmPassword}>
+            <Button type="submit" className="h-12 w-full rounded-md bg-blue-600 text-sm font-medium text-white shadow-sm hover:bg-blue-700" disabled={isLoading || !password || !confirmPassword}>
               {isLoading ? (
                 <span className="flex items-center gap-2">
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />

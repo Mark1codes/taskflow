@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { BrandLogo } from "@/components/layout/brand-logo"
 import { LandingPage } from "@/components/core/landing-page"
 import { LoginPage } from "@/components/auth/login-page"
 import { SignUpPage } from "@/components/auth/signup-page"
@@ -215,15 +216,9 @@ export default function Home() {
       case "initializing":
         // Block rendering entirely until session check resolves — prevents any flash
         return (
-          <div className="min-h-screen flex flex-col items-center justify-center bg-[#f7f9fc]">
+          <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
             <div className="flex flex-col items-center gap-8">
-              {/* Logo */}
-              <div className="flex items-center gap-2.5">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 51 41" role="img" aria-label="TaskFlow" width="32" height="26">
-                  <path d="M43 31L31 40H5L7 35L12 31H29L32 35L40 11L45 7H50L43 31ZM43 5L38 9H21L18 5L10 29L5 33H0L7 9L19 0H45L43 5ZM24 13H35L29 31L26 27H15L21 9L24 13Z" fill="#297AFF"/>
-                </svg>
-                <span className="text-xl font-bold text-slate-900 tracking-tight">TaskFlow</span>
-              </div>
+              <BrandLogo className="w-[144px]" />
 
               {/* Animated progress bar */}
               <div className="w-48 h-0.5 bg-slate-200 rounded-full overflow-hidden">

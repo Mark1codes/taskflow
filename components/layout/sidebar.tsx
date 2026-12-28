@@ -1,9 +1,9 @@
 "use client"
 
 import {
-  LayoutDashboard, Plus, CheckSquare, Calendar, Kanban, Activity,
+  House, Plus, CheckSquare, Calendar, Kanban, Activity,
   Settings, Menu, Bot, Sparkles, Zap,
-  ChevronLeft, Bell, UserPlus, Users,
+  ChevronLeft, Mail, UserPlus, Users,
   PanelLeftClose, PanelLeftOpen, Search
 } from "lucide-react"
 import { BrandLogo } from "@/components/layout/brand-logo"
@@ -20,8 +20,8 @@ interface SidebarProps {
 }
 
 const overviewNav = [
-  { id: "dashboard",   label: "Dashboard",   icon: LayoutDashboard },
-  { id: "inbox",       label: "Inbox",       icon: Bell },
+  { id: "dashboard",   label: "Dashboard",   icon: House },
+  { id: "inbox",       label: "Inbox",       icon: Mail },
   { id: "activity",    label: "Activity",    icon: Activity },
 ]
 
@@ -56,9 +56,9 @@ function NavGroup({ label, items, activeView, onViewChange, collapsed, invitatio
   inboxCount?: number
 }) {
   return (
-    <div className="mb-2">
+    <div className="space-y-1">
       {!collapsed && (
-        <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500 select-none">
+        <p className="sr-only">
           {label}
         </p>
       )}
@@ -68,17 +68,18 @@ function NavGroup({ label, items, activeView, onViewChange, collapsed, invitatio
         return (
           <button
             key={item.id}
+            aria-current={active ? "page" : undefined}
             onClick={() => onViewChange(item.id)}
             title={collapsed ? item.label : undefined}
             className={cn(
-              "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 group",
+              "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-normal transition-all duration-150 group",
               active
-                ? "bg-blue-600 text-white"
-                : "text-slate-400 hover:text-white hover:bg-slate-800"
+                ? "bg-black/[.065] text-slate-950 font-semibold dark:bg-white/10 dark:text-white"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
             )}
           >
             <div className="relative">
-              <Icon className={cn("h-4 w-4 shrink-0", active ? "text-white" : "text-slate-500 group-hover:text-white")} />
+              <Icon className={cn("h-4 w-4 shrink-0", active ? "text-foreground" : "text-slate-500 group-hover:text-slate-950 dark:group-hover:text-white")} />
               {item.id === "invitations" && invitationsCount > 0 && (
                 <span className={cn(
                   "absolute flex items-center justify-center rounded-full bg-blue-500 text-white font-bold",
@@ -96,12 +97,12 @@ function NavGroup({ label, items, activeView, onViewChange, collapsed, invitatio
               <div className="flex flex-1 items-center justify-between min-w-0">
                 <span className="truncate">{item.label}</span>
                 {item.id === "invitations" && invitationsCount > 0 && (
-                  <span className="flex h-5 items-center justify-center rounded-full bg-blue-500 px-1.5 text-[10px] font-bold text-white shrink-0">
+                  <span className="flex h-5 items-center justify-center rounded-full bg-neutral-200 px-1.5 text-[11px] font-medium text-neutral-900 shrink-0">
                     {invitationsCount}
                   </span>
                 )}
                 {item.id === "inbox" && inboxCount > 0 && (
-                  <span className="flex h-5 items-center justify-center rounded-full bg-blue-500 px-1.5 text-[10px] font-bold text-white shrink-0">
+                  <span className="flex h-5 items-center justify-center rounded-full bg-neutral-200 px-1.5 text-[11px] font-medium text-neutral-900 shrink-0">
                     {inboxCount}
                   </span>
                 )}
@@ -119,79 +120,40 @@ export function Sidebar({ activeView, onViewChange, invitationsCount = 0, inboxC
 
   return (
     <div className={cn(
-      "flex flex-col h-full bg-slate-900 border-r border-slate-800 transition-all duration-300",
+      "flex h-full flex-col bg-[#fafafa] dark:bg-slate-950 border-r border-slate-200/80 dark:border-slate-800 transition-[width] duration-200",
       collapsed ? "w-16" : "w-60"
     )}>
       {/* Logo */}
-      <div className={cn("h-16 flex items-center px-4 shrink-0", collapsed ? "justify-center" : "")}>
-        {!collapsed ? (
-          <BrandLogo
-            className="w-[136px]"
-            markClassName="h-7 w-7 bg-blue-600"
-            textClassName="text-base text-white"
-            light
-          />
-        ) : (
-          <BrandLogo
-            className="w-7 h-7 overflow-hidden"
-            markClassName="h-7 w-7 bg-blue-600"
-            textClassName="hidden"
-            showText={false}
-            light
-          />
-        )}
-      </div>
-
-      {/* Search */}
-      <div className="px-3 pb-3 border-b border-slate-800 shrink-0">
-        <button
-          onClick={onOpenSearch}
-          title={collapsed ? "Search (Ctrl+K)" : undefined}
-          className={cn(
-            "w-full flex items-center rounded-md bg-transparent px-2 py-1.5 text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-300 transition-colors focus:outline-none focus:ring-1 focus:ring-slate-500",
-            collapsed ? "justify-center" : "justify-between"
-          )}
-        >
-          <div className="flex items-center gap-2">
-            <Search className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>Search</span>}
-          </div>
-          {!collapsed && (
-            <kbd className="hidden sm:inline-flex h-5 items-center gap-1 rounded border border-slate-700 bg-slate-800/50 px-1.5 font-mono text-[10px] font-medium text-slate-400">
-              Ctrl K
-            </kbd>
-          )}
-        </button>
+      <div className={cn("h-[72px] flex items-center px-4 shrink-0", collapsed ? "justify-center px-0" : "")}>
+        <BrandLogo showText={!collapsed} className={collapsed ? "w-8 dark:invert" : "w-[145px] dark:invert"} />
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 overflow-y-auto p-3 space-y-4">
+      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
         <NavGroup label="Overview" items={overviewNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} inboxCount={inboxCount} />
-        {!collapsed && <div className="border-t border-slate-800 my-2" />}
         <NavGroup label="Tasks" items={tasksNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} />
-        {!collapsed && <div className="border-t border-slate-800 my-2" />}
+        {!collapsed && <div className="border-t border-slate-200 dark:border-slate-800 my-2" />}
         <NavGroup label="Team" items={teamNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} invitationsCount={invitationsCount} />
-        {!collapsed && <div className="border-t border-slate-800 my-2" />}
+        {!collapsed && <div className="border-t border-slate-200 dark:border-slate-800 my-2" />}
         <NavGroup label="AI" items={aiNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} />
-        {!collapsed && <div className="border-t border-slate-800 my-2" />}
         <NavGroup label="System" items={settingsNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} />
       </nav>
 
       {/* Bottom Collapse Button */}
-      <div className="p-3 border-t border-slate-800 shrink-0">
+      <div className="p-3 border-t border-slate-200 dark:border-slate-800 shrink-0">
         <button
           onClick={() => setCollapsed(!collapsed)}
           className={cn(
-            "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 group",
-            "text-slate-400 hover:text-white hover:bg-slate-800",
+            "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-normal transition-all duration-150 group",
+            "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800",
             collapsed ? "justify-center px-0" : ""
           )}
           title={collapsed ? "Expand Sidebar" : "Collapse Sidebar"}
         >
           {collapsed ? (
-            <PanelLeftOpen className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-white" />
+            <PanelLeftOpen className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-slate-950 dark:group-hover:text-white" />
           ) : (
-            <PanelLeftClose className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-white" />
+            <PanelLeftClose className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-slate-950 dark:group-hover:text-white" />
           )}
         </button>
       </div>
