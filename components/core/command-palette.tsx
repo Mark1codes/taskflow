@@ -1,4 +1,5 @@
 import * as React from "react"
+import { AssistantMascot } from "@/components/ai/assistant-mascot"
 import {
   CommandDialog,
   CommandEmpty,
@@ -7,7 +8,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
-import { CheckSquare, LayoutDashboard, Settings, Activity, Calendar, Kanban, Users, User, Bot, Sparkles, Plus, Bell } from "lucide-react"
+import { CheckSquare, LayoutDashboard, Settings, Activity, Calendar, Kanban, Users, User, Sparkles, Plus, Bell } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 interface Task {
@@ -98,7 +99,7 @@ export function CommandPalette({ open, setOpen, tasks, onSelectTask, onNavigate 
 
         <CommandGroup heading="Tools">
           <CommandItem onSelect={() => { onNavigate("ai-assistant"); setOpen(false) }}>
-            <Bot className="mr-2 h-4 w-4 text-purple-500" />
+            <AssistantMascot size={20} className="mr-2 shrink-0"/>
             <span>AI Assistant</span>
           </CommandItem>
           <CommandItem onSelect={() => { onNavigate("smart-suggestions"); setOpen(false) }}>

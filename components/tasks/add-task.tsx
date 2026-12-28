@@ -1,4 +1,5 @@
 "use client"
+import { saveAssignments } from "@/utils/task-assignments"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
 import type React from "react"
@@ -59,10 +60,13 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
   })
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+  const [savedTask, setSavedTask] = useState<any>(null)
+  const uploaded = useRef(new Set<string>())
   const [success, setSuccess] = useState(false)
 
   // Assignee picker state
   const [users, setUsers] = useState<AppUser[]>([])
+  const [directoryError, setDirectoryError] = useState(false)
   const [usersLoading, setUsersLoading] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -92,7 +96,7 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
     const MAX = 10 * 1024 * 1024
     const next: PendingAttachment[] = []
     Array.from(files).forEach(file => {
-      if (file.size > MAX) return
+      if (file.size > MAX) { setError(file.name + " exceeds the 10 MB attachment limit and was skipped."); return }
       const preview = file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined
       next.push({ id: crypto.randomUUID(), file, preview })
     })
@@ -121,6 +125,7 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
   // Clipboard paste → attach image
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
+      if (isLoading || savedTask) return
       const items = e.clipboardData?.items
       if (!items) return
       const files: File[] = []
@@ -132,7 +137,7 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
     document.addEventListener('paste', handlePaste)
     return () => document.removeEventListener('paste', handlePaste)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [isLoading, savedTask])
 
   // Utility: update a single form field and clear error/success states
   const set = (field: string, value: string) => {
@@ -153,6 +158,7 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
       try {
         const { data: { session } } = await supabase.auth.getSession()
         if (!session?.access_token) {
+          setDirectoryError(true)
           if (selfEntry) setUsers([selfEntry])
           return
         }
@@ -165,11 +171,9 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
           // Merge: put self first, then everyone else (avoid duplicates)
           const others = fetched.filter(u => u.id !== selfEntry?.id)
           setUsers(selfEntry ? [selfEntry, ...others] : fetched)
-        } else {
-          // API failed — at minimum show yourself
-          if (selfEntry) setUsers([selfEntry])
-        }
+        } else throw new Error("Directory unavailable")
       } catch {
+        setDirectoryError(true)
         if (selfEntry) setUsers([selfEntry])
       } finally {
         setUsersLoading(false)
@@ -211,68 +215,86 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
   )
 
   const uploadAttachments = async (taskId: string) => {
+    const failed: PendingAttachment[] = []
     for (const att of pendingAttachments) {
       try {
         const ext = att.file.name.split('.').pop() || 'bin'
-        const filePath = `${taskId}/${att.id}.${ext}`
-        const { error: uploadError } = await supabase.storage.from('task-attachments').upload(filePath, att.file)
-        if (uploadError) { console.error('Upload error:', uploadError.message); continue }
-        const { data: { publicUrl } } = supabase.storage.from('task-attachments').getPublicUrl(filePath)
-        await supabase.from('task_attachments').insert({
+        const path = taskId + "/" + att.id + "." + ext
+        const bucket = supabase.storage.from("task-attachments")
+        if (!uploaded.current.has(path)) {
+          const { error } = await bucket.upload(path, att.file)
+          if (error) throw error
+          uploaded.current.add(path)
+        } else {
+          const { data, error } = await supabase.from("task_attachments").select("id")
+            .eq("task_id", taskId).eq("file_path", path).maybeSingle()
+          if (error) throw error
+          if (data) {
+            if (att.preview) URL.revokeObjectURL(att.preview)
+            continue
+          }
+        }
+        const { error } = await supabase.from("task_attachments").insert({
           task_id: taskId, uploaded_by: user.id, file_name: att.file.name,
-          file_path: filePath, file_type: att.file.type || 'application/octet-stream',
-          file_size: att.file.size, url: publicUrl,
+          file_path: path, file_type: att.file.type || "application/octet-stream",
+          file_size: att.file.size, url: bucket.getPublicUrl(path).data.publicUrl,
         })
+        if (error) throw error
         if (att.preview) URL.revokeObjectURL(att.preview)
-      } catch (err) { console.error('Attachment upload failed:', err) }
+      } catch {
+        failed.push(att)
+      }
     }
+    setPendingAttachments(failed)
+    return failed
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setIsLoading(true); setError(""); setSuccess(false)
-
-    if (!user?.id) { setError("User not authenticated. Please log in."); setIsLoading(false); return }
-    if (!formData.title.trim()) { setError("Task title is required"); setIsLoading(false); return }
-
+    if (isLoading || success) return
+    if (!user?.id) return setError("Please sign in to create a task.")
+    if (!formData.title.trim()) return setError("Task title is required.")
+    setIsLoading(true)
+    setError("")
+    let saved = savedTask
     try {
-      const { data, error: insertError } = await supabase.from('task').insert({
-        title:       formData.title.trim(),
-        description: formData.description.trim() || null,
-        status:      formData.status,
-        priority:    formData.priority,
-        due_date:    formData.dueDate ? new Date(formData.dueDate).toISOString() : null,
-        category:    formData.category.trim() || null,
-        user_id:     user.id,
-        subtasks:    subtasks,
-        time_spent_minutes: 0,
-        blocked_by_id: formData.blocked_by_id === "none" ? null : formData.blocked_by_id,
-      }).select().single()
-
-      if (insertError) {
-        setError(`Failed to create task: ${insertError.message}`)
-      } else {
-        if (selectedUsers.length > 0) {
-          const assigneesToInsert = selectedUsers.map(u => ({
-            task_id: data.id,
-            user_id: u.id,
-            user_name: u.full_name,
-            status: u.id === user.id ? 'accepted' : 'pending'
-          }))
-          await supabase.from('task_assignees').insert(assigneesToInsert)
-        }
-
-        if (pendingAttachments.length > 0) await uploadAttachments(data.id)
-        setSuccess(true)
-        onAddTask(data)
-        setFormData({ title: "", description: "", status: "todo", priority: "medium", dueDate: "", assignee: "", category: "", blocked_by_id: "none" })
-        setSubtasks([])
-        setSelectedUsers([])
-        setPendingAttachments([])
-        setTimeout(() => onBack(), 1500)
+      if (!saved) {
+        const { data, error } = await supabase.from("task").insert({
+          title: formData.title.trim(), description: formData.description.trim() || null,
+          status: formData.status, priority: formData.priority,
+          due_date: formData.dueDate || null, due_date_only: Boolean(formData.dueDate),
+          category: formData.category.trim() || null, user_id: user.id,
+          subtasks, time_spent_minutes: 0,
+          blocked_by_id: formData.blocked_by_id === "none" ? null : formData.blocked_by_id,
+        }).select().single()
+        if (error || !data) throw error
+        saved = data
+        setSavedTask(saved)
+        onAddTask(saved)
       }
-    } catch { setError("An unexpected error occurred. Please try again.") }
-    finally { setIsLoading(false) }
+      const issues: string[] = []
+      if (selectedUsers.length) {
+        try {
+          const assignments = await saveAssignments(saved.id, user.id, selectedUsers)
+          onAddTask({ ...saved, task_assignees: assignments })
+          setSelectedUsers([])
+        } catch {
+          issues.push("Could not verify assignments for " + selectedUsers.map(u => u.full_name).join(", ") + ".")
+        }
+      }
+      const failed = await uploadAttachments(saved.id)
+      if (failed.length) issues.push("Attachments still pending: " + failed.map(a => a.file.name).join(", ") + ".")
+      if (issues.length) {
+        setError("Task created. " + issues.join(" ") + " Retry to finish saving this task.")
+        return
+      }
+      setSuccess(true)
+      setTimeout(onBack, 1500)
+    } catch {
+      setError(saved ? "Task created. Retry the remaining changes." : "Could not confirm task creation. Check My Tasks before trying again.")
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const handleAIGenerate = async (type: 'description' | 'ideas') => {
@@ -284,10 +306,6 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
     setIsLoading(true);
     set("description", "AI is thinking...");
 
-    const prompt = type === 'description' 
-      ? `Write a short, professional project brief and description for a task titled "${formData.title}". Keep it concise, using markdown. Include Objectives and Next Steps.`
-      : `Brainstorm some quick ideas, potential approaches, and risks for a task titled "${formData.title}". Keep it concise and use markdown bullet points.`;
-
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.access_token) throw new Error("Authentication required")
@@ -298,7 +316,7 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`
         },
-        body: JSON.stringify({ messages: [{ type: 'user', content: prompt }] }),
+        body: JSON.stringify({ feature: 'draft', kind: type, title: formData.title }),
       });
 
       const data = await response.json();
@@ -318,7 +336,7 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
       <div className="studio-wrap space-y-6">
 
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 text-slate-500 hover:text-slate-900">
+          <Button variant="ghost" size="icon" disabled={isLoading} onClick={onBack} className="h-8 w-8 text-slate-500 hover:text-slate-900">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
@@ -338,7 +356,11 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
               </Alert>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            {savedTask && !success && <div className="flex items-center gap-3">
+              <Button disabled={isLoading} onClick={handleSubmit}>{isLoading ? "Saving..." : "Retry pending changes"}</Button>
+              <Button variant="outline" disabled={isLoading} onClick={onBack}>Leave without pending changes</Button>
+            </div>}
+            <form hidden={Boolean(savedTask)} inert={isLoading} onSubmit={handleSubmit} className="space-y-5">
               <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
                 <section className="min-w-0 space-y-5">
                   <h2 className="text-xl">Task details</h2>
@@ -585,7 +607,8 @@ export function AddTask({ onAddTask, onBack, user, tasks = [] }: AddTaskProps) {
                         {usersLoading && (
                           <li className="px-3 py-4 text-center text-xs text-slate-500">Loading members…</li>
                         )}
-                        {!usersLoading && filteredUsers.length === 0 && (
+                        {directoryError && <li role="alert" className="px-3 py-2 text-xs text-red-600">Could not load members. Check your connection and reopen this form.</li>}
+                  {!directoryError && !usersLoading && filteredUsers.length === 0 && (
                           <li className="px-3 py-4 text-center text-xs text-slate-500">
                             {search ? `No results for "${search}"` : 'No members found'}
                           </li>

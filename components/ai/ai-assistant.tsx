@@ -1,13 +1,14 @@
 "use client"
+import { AIReply } from "./ai-reply"
+import { AssistantMascot } from "@/components/ai/assistant-mascot"
 
 import { useState, useRef, useEffect, useCallback } from "react"
 import { StudioArt } from "../core/studio-art"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
-  Bot, SendHorizontal, Sparkles, Loader2, AlertCircle, Plus,
+  SendHorizontal, Sparkles, Loader2, Info, Plus, X, ArrowUpRight, Clock3, Coins,
   Trash2, History, Paperclip, FileText, MessageSquare
 } from "lucide-react"
 import supabase from "@/utils/supabase"
@@ -46,14 +47,6 @@ interface Message {
   created_at: string
 }
 
-function cleanAIText(text: string) {
-  return text
-    .replace(/TASK_CREATE:\{[\s\S]*?\}\s*$/, '')
-    .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/__(.*?)__/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .trim()
-}
 
 function parseTaskCreate(text: string): Record<string, string> | null {
   const match = text.match(/TASK_CREATE:(\{[\s\S]*?\})\s*$/)
@@ -65,7 +58,7 @@ function parseTaskCreate(text: string): Record<string, string> | null {
   }
 }
 
-function TaskCreateCard({ taskData, onConfirm, onCancel }: { taskData: any; onConfirm: () => void; onCancel: () => void }) {
+function TaskCreateCard({ taskData, onConfirm, onCancel, busy }: { busy: boolean; taskData: any; onConfirm: () => void; onCancel: () => void }) {
   return (
     <div className="bg-secondary/50 p-4 rounded-lg border border-border mt-2 space-y-3">
       <div className="flex items-center gap-2 text-sm font-semibold">
@@ -77,8 +70,8 @@ function TaskCreateCard({ taskData, onConfirm, onCancel }: { taskData: any; onCo
         {taskData.priority && <p><strong>Priority:</strong> {taskData.priority}</p>}
       </div>
       <div className="flex gap-2">
-        <Button size="sm" onClick={onConfirm}>Confirm & Create</Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>Dismiss</Button>
+        <Button size="sm" disabled={busy} onClick={onConfirm}>Confirm & Create</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>Dismiss</Button>
       </div>
     </div>
   )
@@ -102,6 +95,95 @@ function AIOnboardingScreen({ onComplete }: { onComplete: () => void }) {
       </div>
     </div>
   </div>
+}
+
+type AssistantQuota = { limit: number; remaining: number; resetAt: string | null }
+
+function CreditBalance({ quota }: { quota: AssistantQuota | null }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-emerald-900/10 bg-[#f1f8f4] px-3 text-xs font-medium text-emerald-900 hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-emerald-700">
+          <Coins size={15} aria-hidden="true"/>
+          <span aria-live="polite" className="tabular-nums">
+            {quota ? quota.remaining + (quota.remaining === 1 ? " credit" : " credits") : "Credits"}
+          </span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={8} className="w-72 max-w-[90vw] space-y-3 rounded-xl p-4 text-sm">
+        <div className="flex items-center justify-between">
+          <strong className="font-semibold">Assistant credits</strong>
+          {quota?.limit && <span className="tabular-nums text-muted-foreground">{quota.remaining} of {quota.limit}</span>}
+        </div>
+        {quota?.limit && <div className="flex gap-1" aria-hidden="true">
+          {Array.from({length: quota.limit}, (_, i) => (
+            <span key={i} className={"h-1.5 flex-1 rounded-full " + (i < quota.remaining ? "bg-emerald-600" : "bg-muted")}/>
+          ))}
+        </div>}
+        <p className="text-xs leading-5 text-muted-foreground">
+          Each reply uses 1 credit. Smart Suggestions uses none.
+        </p>
+        <div className="flex items-center gap-2 border-t pt-3 text-xs">
+          <Clock3 size={14} aria-hidden="true"/>
+          {quota?.resetAt ? <time dateTime={quota.resetAt}>Refills {new Date(quota.resetAt).toLocaleString(undefined, {
+            month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+          })}</time> : quota ? "Refills 24 hours after your first reply." : "Balance currently unavailable."}
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function resetCountdown(resetAt: string, now: number) {
+  const ms = Date.parse(resetAt) - now
+  if (!Number.isFinite(ms) || ms <= 0) return "Checking your credit balance…"
+  if (ms < 60000) return "Your credits refill in less than a minute."
+  const total = Math.ceil(ms / 60000)
+  const hours = Math.floor(total / 60)
+  const minutes = total % 60
+  const parts = [
+    hours && hours + (hours === 1 ? " hour" : " hours"),
+    minutes && minutes + (minutes === 1 ? " minute" : " minutes"),
+  ].filter(Boolean)
+  return "Your credits refill in " + parts.join(" and ") + "."
+}
+
+function AssistantLimit({ resetAt }: { resetAt: string }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const tick = () => setNow(Date.now())
+    const timer = window.setInterval(tick, 1000)
+    window.addEventListener("focus", tick)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener("focus", tick)
+    }
+  }, [])
+
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 pt-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-emerald-900/10 bg-[#f3f8f5] p-4 sm:px-5">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-3" role="status">
+          <span aria-hidden="true" className="relative grid size-11 shrink-0 place-items-center rounded-full bg-white text-emerald-800 shadow-sm ring-1 ring-emerald-900/10">
+            <svg className="absolute inset-0 size-full -rotate-90" viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="21" fill="none" stroke="currentColor" strokeWidth="2" pathLength="1"
+                strokeDasharray={Math.min(1, Math.max(0, (Date.parse(resetAt) - now) / 86400000)) + " 1"}/>
+            </svg>
+            <Clock3 size={19} strokeWidth={1.8}/>
+          </span>
+          <div>
+            <p className="text-sm font-semibold leading-5 text-stone-950">You’ve used all your Assistant credits.</p>
+            <p className="mt-1 text-xs leading-5 text-stone-600">
+              <time dateTime={resetAt} title={new Date(resetAt).toLocaleString()}>{resetCountdown(resetAt, now)}</time>
+            </p>
+          </div>
+        </div>
+        <a href="#smart-suggestions" className="inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-emerald-900/10 bg-white px-3 text-xs font-medium text-emerald-950 shadow-sm hover:bg-emerald-50 sm:w-auto">
+          <Sparkles size={14}/> Smart Suggestions <ArrowUpRight size={14}/>
+        </a>
+      </div>
+    </div>
+  )
 }
 
 export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionId, onSessionChange }: AIAssistantProps) {
@@ -130,6 +212,35 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
   const [error, setError] = useState<string | null>(null)
   const [sessionsLoading, setSessionsLoading] = useState(true)
   const [creatingTaskId, setCreatingTaskId] = useState<string | null>(null)
+
+  const [quota, setQuota] = useState<AssistantQuota | null>(null)
+  const exhausted = quota?.remaining === 0
+  const refreshQuota = useCallback(async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return
+      const response = await fetch("/api/ai-chat", {
+        headers: { Authorization: "Bearer " + session.access_token }, cache: "no-store",
+      })
+      if (response.ok) setQuota((await response.json()).quota)
+      else setQuota(null)
+    } catch {
+      setQuota(null)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshQuota()
+    window.addEventListener("focus", refreshQuota)
+    return () => window.removeEventListener("focus", refreshQuota)
+  }, [refreshQuota, user?.id])
+
+  useEffect(() => {
+    if (!quota?.resetAt) return
+    const delay = Math.max(1000, Date.parse(quota.resetAt) - Date.now() + 500)
+    const timer = window.setTimeout(refreshQuota, delay)
+    return () => window.clearTimeout(timer)
+  }, [quota, refreshQuota])
 
   // Syncs session ID to parent so it survives navigation
   const updateActiveSessionId = (id: string | null) => {
@@ -223,8 +334,10 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
   }
 
   const saveMessage = async (sessionId: string, type: "user" | "ai", content: string) => {
-    await supabase.from("ai_messages").insert({ session_id: sessionId, type, content })
+    const { data, error } = await supabase.from("ai_messages").insert({ session_id: sessionId, type, content }).select().single()
+    if (error) return null
     await supabase.from("ai_sessions").update({ updated_at: new Date().toISOString() }).eq("id", sessionId)
+    return data as Message
   }
 
   const deleteSession = async (e: React.MouseEvent, sessionId: string) => {
@@ -282,7 +395,7 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
 
   const handleSendMessage = async (text?: string) => {
     const content = (text ?? inputMessage).trim()
-    if (!content || isLoading) return
+    if (!content || isLoading || exhausted) return
 
     setError(null)
     setInputMessage("")
@@ -309,10 +422,6 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
     if (!sessionId && user?.id) {
       sessionId = await createSession(content)
     }
-    if (sessionId) {
-      await saveMessage(sessionId, "user", displayContent)
-    }
-
     const fileToSend = attachedFile
     setAttachedFile(null)
 
@@ -333,7 +442,7 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
           ...(token && { Authorization: `Bearer ${token}` })
         },
         body: JSON.stringify({
-          messages: updatedMessages.map(m => ({ type: m.type, content: m.content })),
+          messages: updatedMessages.slice(-10).map(m => ({ type: m.type, content: m.content })),
           taskContext: taskSummary,
           userName: user?.name ?? null,
           fileContext: fileToSend ? `File: "${fileToSend.name}"\n\n${fileToSend.text}` : null,
@@ -342,8 +451,12 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
 
       const data = await res.json()
 
+      if (data.quota) setQuota(data.quota)
       if (!res.ok) {
-        setError(data.error ?? "Failed to get a response. Please try again.")
+        setMessages(messages)
+        setInputMessage(content)
+        setAttachedFile(fileToSend)
+        if (!data.quota) setError(data.error ?? "Failed to get a response. Please try again.")
       } else {
         const aiMessage: Message = {
           id: (Date.now() + 1).toString(),
@@ -351,43 +464,40 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
           content: data.reply,
           created_at: new Date().toISOString(),
         }
-        setMessages(prev => [...prev, aiMessage])
-        if (sessionId) {
-          await saveMessage(sessionId, "ai", data.reply)
-          fetchSessions() // refresh sidebar order
+        const savedUser = sessionId && await saveMessage(sessionId, "user", displayContent)
+        const savedReply = sessionId && await saveMessage(sessionId, "ai", data.reply)
+        if (!savedUser || !savedReply) {
+          setError("Conversation could not be fully saved. Only saved proposals can create tasks.")
         }
+        // Never show an actionable proposal with a temporary client ID.
+        if (!savedReply) aiMessage.content = aiMessage.content.replace(/TASK_CREATE:[\s\S]*$/, "").trim()
+        setMessages(prev => [...prev, savedReply || aiMessage])
+        if (sessionId) void fetchSessions()
       }
     } catch {
+      setMessages(messages)
+      setInputMessage(content)
+      setAttachedFile(fileToSend)
+      void refreshQuota()
       setError("Network error. Please check your connection and try again.")
     } finally {
       setIsLoading(false)
     }
   }
 
-  const handleCreateTask = async (messageId: string, taskData: any) => {
+  const resolveProposal = async (messageId: string, decision: "confirm" | "dismiss") => {
     if (!user?.id || creatingTaskId) return
     setCreatingTaskId(messageId)
+    setError(null)
     try {
-      const newTask = {
-        title: taskData.title || 'Untitled Task',
-        status: 'todo',
-        priority: taskData.priority || 'medium',
-        category: taskData.category || 'General',
-        description: taskData.description || null,
-        due_date: taskData.due_date && taskData.due_date !== 'null' ? taskData.due_date : null,
-        user_id: user.id,
-      }
-      const { data, error } = await supabase.from('task').insert(newTask).select().single()
-      if (error) {
-        setError('Failed to create task: ' + error.message)
-      } else if (data) {
-        onTaskCreated?.(data)
-        setMessages(prev => prev.map(m =>
-          m.id === messageId
-            ? { ...m, content: m.content.replace(/TASK_CREATE:\{[\s\S]*?\}\s*$/, '').trim() + '\n\n✅ Task created successfully!' }
-            : m
-        ))
-      }
+      const { data, error } = await supabase.rpc("resolve_task_proposal", {
+        message_key: String(messageId), decision,
+      })
+      if (error || !data) throw error
+      if (data.task?.id) onTaskCreated?.(data.task)
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, content: data.content } : m))
+    } catch {
+      setError("Could not confirm the proposal status. Retry safely or reopen the conversation.")
     } finally {
       setCreatingTaskId(null)
     }
@@ -460,8 +570,14 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
             <Button size="icon" variant="ghost" aria-label="Toggle history" title="Conversation history" onClick={()=>setIsSidebarOpen(!isSidebarOpen)}><History size={18}/></Button>
             <h2 className="truncate text-lg">{sessions.find(s=>s.id===activeSessionId)?.title || "AI Assistant"}</h2>
           </div>
-          <Button variant="outline" size="sm" onClick={handleNewChat} className="shrink-0 gap-1"><Plus size={15}/>New chat</Button>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <CreditBalance quota={quota}/>
+            <Button variant="outline" size="sm" aria-label="New chat" onClick={handleNewChat} className="gap-1 px-2 sm:px-3">
+              <Plus size={15}/><span className="hidden sm:inline">New chat</span>
+            </Button>
+          </div>
         </header>
+        {exhausted && quota?.resetAt && <AssistantLimit resetAt={quota.resetAt}/>}
         <div className="flex-1 overflow-y-auto px-4 sm:px-7">
           <div className="mx-auto max-w-3xl space-y-6 py-6">
           {!activeSessionId && messages.every(m=>m.id==="welcome") && !isLoading && <div className="pt-3 text-center sm:pt-[5vh]">
@@ -471,16 +587,13 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
           </div>}
           {messages.filter(m=>m.id!=="welcome").map(message => {
             const taskData = message.type === 'ai' ? parseTaskCreate(message.content) : null
-            const isCreated = message.content.includes('✅ Task created successfully!')
             return (
               <div
                 key={message.id}
                 className={`flex ${message.type === "user" ? "justify-end" : "justify-start"}`}
               >
                 {message.type === "ai" && (
-                  <div className="mr-2 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground shadow-sm">
-                    <Bot className="h-4 w-4 text-white" />
-                  </div>
+                  <AssistantMascot className="mr-2 mt-1 shrink-0"/>
                 )}
                 <div
                   className={`max-w-[88%] px-4 py-2.5 rounded-2xl [overflow-wrap:anywhere] ${
@@ -489,19 +602,22 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
                       : "bg-transparent text-foreground leading-relaxed"
                   }`}
                 >
-                  <p className="text-sm whitespace-pre-wrap">{cleanAIText(message.content)}</p>
-                  <p className="text-[10px] opacity-50 mt-1">
-                    {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </p>
-                  {taskData && !isCreated && (
+                  {message.type === "ai" ? (
+                    <AIReply content={message.content} time={message.created_at}/>
+                  ) : (
+                    <>
+                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                      <p className="text-[10px] opacity-50 mt-1">
+                        {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    </>
+                  )}
+                  {taskData && (
                     <TaskCreateCard
                       taskData={taskData}
-                      onConfirm={() => handleCreateTask(message.id, taskData)}
-                      onCancel={() => setMessages(prev => prev.map(m =>
-                        m.id === message.id
-                          ? { ...m, content: m.content.replace(/TASK_CREATE:\{[\s\S]*?\}\s*$/, '').trim() }
-                          : m
-                      ))}
+                      busy={Boolean(creatingTaskId)}
+                      onConfirm={() => resolveProposal(message.id, "confirm")}
+                      onCancel={() => resolveProposal(message.id, "dismiss")}
                     />
                   )}
                 </div>
@@ -512,9 +628,7 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
           {/* Typing indicator */}
           {isLoading && (
             <div className="flex justify-start">
-              <div className="mr-2 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground shadow-sm">
-                <Bot className="h-4 w-4 text-white" />
-              </div>
+              <AssistantMascot className="mr-2 mt-1 shrink-0"/>
               <div className="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
                 <div className="flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0ms]" />
@@ -526,15 +640,15 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
           )}
 
           {/* Quick suggestions — show only on new chat */}
-          {!activeSessionId && messages.length <= 1 && !isLoading && (
+          {!activeSessionId && messages.length <= 1 && !isLoading && !exhausted && (
             <div className="mt-4 space-y-2">
               <p className="sr-only">Quick prompts</p>
               <div className="mx-auto grid max-w-xl gap-2 sm:grid-cols-2">
                 {suggestions.map((suggestion, i) => (
                   <button
                     key={i}
+                    disabled={exhausted || isLoading}
                     onClick={() => handleSendMessage(suggestion)}
-                    disabled={isLoading}
                     className="rounded-lg border px-4 py-3 text-left text-sm leading-5 hover:bg-muted"
                   >
                     {suggestion}
@@ -548,18 +662,21 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
           </div>
         </div>
 
-        {/* Error banner */}
         {error && (
-          <div className="px-4 pb-2">
-            <Alert variant={error.startsWith("Note:") ? "default" : "destructive"} className="py-2">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription className="text-xs">{error}</AlertDescription>
-            </Alert>
+          <div className="mx-auto w-full max-w-3xl px-4 pb-1">
+            <div className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 py-2 pl-3 pr-2 text-stone-700">
+              <Info size={17} className="shrink-0 text-stone-500"/>
+              <p role="alert" className="min-w-0 flex-1 text-sm leading-5 [overflow-wrap:anywhere]">{error}</p>
+              <button type="button" aria-label="Dismiss notice" onClick={() => setError(null)}
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-stone-500 hover:bg-stone-200 hover:text-stone-900">
+                <X size={15}/>
+              </button>
+            </div>
           </div>
         )}
 
         {/* Attached file indicator */}
-        {attachedFile && (
+        {attachedFile && !exhausted && (
           <div className="px-4 pb-2">
             <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-xs text-blue-700">
               <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -570,6 +687,7 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
         )}
 
         {/* Input area */}
+        {!exhausted && (
         <div className="mx-auto w-full max-w-3xl px-4 pb-5 pt-2">
           <div className="flex items-center gap-2 rounded-xl border bg-card p-2 focus-within:border-foreground/50">
             <input
@@ -599,16 +717,14 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
             />
             <Button
               aria-label="Send message" onClick={() => handleSendMessage()}
-              disabled={!inputMessage.trim() || isLoading}
+              disabled={!inputMessage.trim() || isLoading || exhausted}
               className="h-10 w-10 shrink-0 bg-foreground hover:bg-foreground/85"
             >
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
             </Button>
           </div>
-          <p className="text-[10px] text-slate-400 mt-2 text-center">
-            Supports PDF, DOCX, and TXT file uploads · Sessions saved to your account
-          </p>
         </div>
+        )}
       </div>
     </div>
   )

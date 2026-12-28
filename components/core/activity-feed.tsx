@@ -23,125 +23,62 @@ export function ActivityFeed({ user }: ActivityFeedProps) {
   const [activities, setActivities] = useState<ActivityEvent[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
-  const fetchActivities = async () => {
-    setIsLoading(true)
-    try {
-      // Fetch the 20 most recently updated tasks
-      const { data, error } = await supabase
-        .from('task')
-        .select(`id, title, status, created_at, updated_at, assignee, user_id, time_spent_minutes, completed_by_name, completed_by_id`)
-        .order('updated_at', { ascending: false })
-        .limit(20)
-
-      if (error) throw error
-
-      // Fetch owner and completer details for avatars and names
-      const userIds = Array.from(new Set(
-        data.flatMap(t => [t.user_id, t.completed_by_id]).filter(Boolean)
-      ))
-      
-      let usersData: any[] = []
-      if (userIds.length > 0) {
-        const { data: ud } = await supabase.from('users').select('id, full_name, avatar_url, avatar_path').in('id', userIds)
-        if (ud) usersData = ud
-      }
-
-      const userMap = new Map()
-      for (const u of usersData) {
-        const avatar = await getAvatarDisplayUrl(supabase, u.avatar_path, u.avatar_url || "")
-        userMap.set(u.id, { name: u.full_name, avatar })
-      }
-
-      // Transform into a feed of events based on timestamps
-      const events: ActivityEvent[] = []
-      
-      const getActor = (task: any, action: string) => {
-        const owner = userMap.get(task.user_id) || { name: "A team member", avatar: undefined }
-        
-        if (action === 'completed' && task.completed_by_name) {
-          if (task.completed_by_name === user?.name) return { name: "Me", avatar: user?.avatar }
-          
-          const completer = task.completed_by_id ? userMap.get(task.completed_by_id) : undefined
-          return { name: task.completed_by_name, avatar: completer?.avatar }
-        }
-        
-        if (action === 'created') {
-          if (task.user_id === user?.id) return { name: "Me", avatar: user?.avatar }
-          return owner
-        }
-        
-        if (task.assignee) {
-          if (task.assignee === user?.name) return { name: "Me", avatar: user?.avatar }
-          return { name: task.assignee, avatar: undefined }
-        }
-        
-        if (task.user_id === user?.id) return { name: "Me", avatar: user?.avatar }
-        return owner
-      }
-
-      data.forEach((task: any) => {
-        const isCreate = task.created_at === task.updated_at
-        
-        if (isCreate) {
-          const actor = getActor(task, 'created')
-          events.push({
-            id: task.id + '-create',
-            title: task.title,
-            action: 'created',
-            user_name: actor.name,
-            avatar: actor.avatar,
-            timestamp: task.created_at
-          })
-        } else if (task.status === 'completed') {
-          const actor = getActor(task, 'completed')
-          events.push({
-            id: task.id + '-complete',
-            title: task.title,
-            action: 'completed',
-            user_name: actor.name,
-            avatar: actor.avatar,
-            timestamp: task.updated_at
-          })
-        } else if (task.time_spent_minutes > 0) {
-          const actor = getActor(task, 'focused')
-          events.push({
-            id: task.id + '-focus',
-            title: task.title,
-            action: 'focused',
-            user_name: actor.name,
-            avatar: actor.avatar,
-            timestamp: task.updated_at
-          })
-        } else {
-          const actor = getActor(task, 'updated')
-          events.push({
-            id: task.id + '-update',
-            title: task.title,
-            action: 'updated',
-            user_name: actor.name,
-            avatar: actor.avatar,
-            timestamp: task.updated_at
-          })
-        }
-      })
-
-      // Sort by newest first
-      events.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-      
-      setActivities(events)
-    } catch (error) {
-      console.error("Error fetching activities:", error)
-    } finally {
-      setIsLoading(false)
-    }
-  }
+  const [range, setRange] = useState(7)
+  const [refresh, setRefresh] = useState(0)
+  const [error, setError] = useState("")
 
   useEffect(() => {
-    fetchActivities()
-  }, [])
+    let stopped = false
+    const load = async () => {
+      setIsLoading(true)
+      setError("")
+      setActivities([])
+      const start = new Date()
+      start.setHours(0, 0, 0, 0)
+      start.setDate(start.getDate() - range + 1)
+      type Row = { id: number; actor_id: string | null; action: ActivityEvent["action"]; title: string; occurred_at: string }
+      const rows: Row[] = []
+      // A stable cursor keeps new events from shifting page boundaries.
+      while (!stopped) {
+        let request = supabase.from("task_activity")
+          .select("id,actor_id,action,title,occurred_at")
+          .gte("occurred_at", start.toISOString()).order("id", { ascending: false }).limit(250)
+        if (rows.length) request = request.lt("id", rows[rows.length - 1].id)
+        const { data, error } = await request
+        if (error) throw error
+        if (!data.length) break
+        rows.push(...data)
+      }
+      if (stopped) return
+      const people = new Map<string, { name: string; avatar?: string }>()
+      const ids = [...new Set(rows.flatMap(row => row.actor_id ? [row.actor_id] : []))]
+      for (let i = 0; i < ids.length && !stopped; i += 75) {
+        const { data } = await supabase.from("users")
+          .select("id,full_name,avatar_url,avatar_path").in("id", ids.slice(i, i + 75))
+        await Promise.all((data || []).map(async person => {
+          const avatar = await getAvatarDisplayUrl(supabase, person.avatar_path, person.avatar_url || "")
+          people.set(person.id, { name: person.full_name, avatar })
+        }))
+      }
+      if (stopped) return
+      const events = rows.map(row => {
+        const actor = row.actor_id ? people.get(row.actor_id) : null
+        return {
+          id: String(row.id), action: row.action, title: row.title, timestamp: row.occurred_at,
+          user_name: row.actor_id === user?.id ? "Me" : actor?.name || "A team member",
+          avatar: actor?.avatar,
+        }
+      })
+      events.sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+      setActivities(events)
+    }
+    load().catch(() => {
+      if (!stopped) setError("Could not load task history. Refresh to try again.")
+    }).finally(() => { if (!stopped) setIsLoading(false) })
+    return () => { stopped = true }
+  }, [range, refresh, user?.id])
 
   const verbs = { created:"created", updated:"updated", focused:"logged focus time on", completed:"completed" }
-  const [range,setRange] = useState(7)
   const dates = Array.from({length:range},(_,i)=>{
     const d = new Date()
     d.setDate(d.getDate()-range+1+i)
@@ -163,7 +100,7 @@ export function ActivityFeed({ user }: ActivityFeedProps) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h1>Activity</h1><p className="mt-1 text-muted-foreground">Task history &middot; {short(dates[0])} &ndash; {short(new Date())}</p></div>
           <div className="flex items-center gap-2">
-            <button onClick={fetchActivities} disabled={isLoading} aria-label="Refresh activity" className="rounded-md p-2 hover:bg-muted"><RefreshCw size={16} className={isLoading?"animate-spin":""}/></button>
+            <button onClick={()=>setRefresh(n=>n+1)} disabled={isLoading} aria-label="Refresh activity" className="rounded-md p-2 hover:bg-muted"><RefreshCw size={16} className={isLoading?"animate-spin":""}/></button>
             <select aria-label="Activity period" value={range} onChange={e=>setRange(Number(e.target.value))} className="rounded-md border bg-card px-3 py-2 text-sm">
               <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option>
             </select>
@@ -180,7 +117,8 @@ export function ActivityFeed({ user }: ActivityFeedProps) {
             </div>)}
           </div>
         </div>
-        {!visible.length && <div className="studio-empty" role="status"><Activity/><h2>{isLoading?"Loading activity...":"No activity in this period"}</h2></div>}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {!error && !visible.length && <div className="studio-empty" role="status"><Activity/><h2>{isLoading?"Loading activity...":"No activity in this period"}</h2></div>}
         {byDay(visible).map(([day,events])=>
           <section key={day} className="mb-6">
             <h2 className="text-lg">{new Date(day+"T12:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"})}</h2>
@@ -194,7 +132,7 @@ export function ActivityFeed({ user }: ActivityFeedProps) {
               </li>)}
             </ol>
           </section>)}
-        <p className="text-xs text-muted-foreground">Based on the 20 most recently updated tasks.</p>
+
       </div>
     </div>
   )

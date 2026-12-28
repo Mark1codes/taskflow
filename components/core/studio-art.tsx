@@ -1,3 +1,5 @@
+import { AssistantMascot } from "../ai/assistant-mascot"
+
 type Scene = "mail" | "shared" | "calendar" | "assistant" | "plan"
 
 export function StudioArt({scene}: {scene:Scene}) {
@@ -25,12 +27,7 @@ export function StudioArt({scene}: {scene:Scene}) {
           <path d="M61 55h119M84 25v16m70-16v16" strokeWidth="3"/>
           {Array.from({length:15},(_,i)=><rect key={i} x={75+i%5*20} y={65+Math.floor(i/5)*19} width="11" height="10" rx="2" fill={i===7?"#278453":"#e5ede8"} stroke="none"/>)}
         </>}
-        {scene === "assistant" && <>
-          <path d="M66 29h87q10 0 10 10v39q0 10-10 10H84l-24 15V39q0-10 6-10z" fill="#fff"/>
-          <path d="M77 48h57M77 60h33" stroke="#9faea6" strokeWidth="3"/>
-          <path d="M109 68h70q10 0 10 10v55l-20-14h-60q-10 0-10-10V78q0-10 10-10z" fill="#c6e6d4"/>
-          {[128,144,160].map(x=><circle key={x} cx={x} cy="94" r="3" fill="#212822"/>)}
-        </>}
+        {scene === "assistant" && <AssistantMascot x={57} y={8} size={126}/>}
         {scene === "plan" && <>
           <rect x="68" y="21" width="92" height="103" rx="6" fill="#d1eadd"/>
           <rect x="79" y="31" width="92" height="103" rx="6" fill="#fff"/>

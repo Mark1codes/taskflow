@@ -20,9 +20,6 @@
   :is(.studio, .studio-detail, .studio-edit) .text-sm,
   .studio .task-tabs button { font-size: .8125rem; line-height: 1.45 }
 }
-.studio nav button { min-height:40px; gap:13px }
-.studio nav svg { width:17px; height:17px }
-.studio nav .border-t { margin:16px 6px }
 .studio-page { height:100%; overflow:auto; padding:clamp(18px,2.4vw,40px); background:hsl(var(--card)) }
 .studio-wrap { max-width:1440px; margin:auto }
 .studio-empty { display:grid; justify-items:center; gap:12px; text-align:center; padding:64px 12px; color:hsl(var(--muted-foreground)) }

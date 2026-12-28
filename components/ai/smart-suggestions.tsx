@@ -1,4 +1,5 @@
 "use client"
+import { AIReply } from "./ai-reply"
 
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -135,7 +136,7 @@ export function SmartSuggestions({ mode = "suggestions" }: SmartSuggestionsProps
           <Button onClick={generateWithAI} disabled={isGenerating} className="h-9 gap-2 bg-blue-600 text-xs text-white hover:bg-blue-700"><Sparkles className="h-3.5 w-3.5" />{isGenerating ? "Thinking..." : mode === "prioritize" ? "Prioritize with AI" : "Generate with AI"}</Button>
         </div>
 
-        {aiResult && <Card className="border-blue-100 bg-blue-50/60 shadow-sm"><CardContent className="p-5"><div className="flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white"><Sparkles className="h-4 w-4" /></span><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">TaskFlow AI</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{aiResult}</p></div></div></CardContent></Card>}
+        {aiResult && <Card className="border-blue-100 bg-blue-50/60 shadow-sm"><CardContent className="p-5"><div className="flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white"><Sparkles className="h-4 w-4" /></span><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">TaskFlow AI</p><AIReply content={aiResult}/></div></div></CardContent></Card>}
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">

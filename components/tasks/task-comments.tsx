@@ -31,6 +31,8 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
   const [comments, setComments] = useState<Comment[]>([])
   const [newComment, setNewComment] = useState("")
   const [attachments, setAttachments] = useState<File[]>([])
+  const [submitError, setSubmitError] = useState("")
+  const uploaded = useRef(new WeakMap<File, Attachment>())
   const [isUploading, setIsUploading] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -39,6 +41,10 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
   const [userMap, setUserMap] = useState<Record<string, {name: string; avatarUrl?: string}>>({})
 
   useEffect(() => {
+    setNewComment("")
+    setAttachments([])
+    setSubmitError("")
+    uploaded.current = new WeakMap()
     const loadInitialData = async () => {
       setIsLoading(true)
       await Promise.all([fetchUsers(), fetchComments()])
@@ -106,6 +112,7 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
     if (e.target.files) {
       const filesArray = Array.from(e.target.files)
       setAttachments(prev => [...prev, ...filesArray])
+      e.target.value = ""
     }
   }
 
@@ -114,46 +121,38 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
   }
 
   const uploadAttachments = async (): Promise<Attachment[]> => {
-    const uploadedAttachments: Attachment[] = []
-    
+    const failed: string[] = []
+    const bucket = supabase.storage.from("task_attachments")
     for (const file of attachments) {
-      const fileExt = file.name.split('.').pop()
-      const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`
-      const filePath = `${taskId}/${fileName}`
-      
-      const { data, error } = await supabase.storage
-        .from('task_attachments')
-        .upload(filePath, file)
-        
-      if (error) {
-        console.error("Error uploading file:", error)
-        continue
+      if (uploaded.current.has(file)) continue
+      const path = taskId + "/" + crypto.randomUUID() + "." + (file.name.split(".").pop() || "bin")
+      try {
+        const { error } = await bucket.upload(path, file)
+        if (error) throw error
+        uploaded.current.set(file, {
+          name: file.name, url: bucket.getPublicUrl(path).data.publicUrl, type: file.type, size: file.size,
+        })
+      } catch {
+        failed.push(file.name)
       }
-      
-      const { data: { publicUrl } } = supabase.storage
-        .from('task_attachments')
-        .getPublicUrl(filePath)
-        
-      uploadedAttachments.push({
-        name: file.name,
-        url: publicUrl,
-        type: file.type,
-        size: file.size
-      })
     }
-    
-    return uploadedAttachments
+    if (failed.length) {
+      setSubmitError("Not sent. Upload failed for " + failed.join(", ") + ". Retry or remove these files.")
+      return []
+    }
+    return attachments.map(file => uploaded.current.get(file)!)
   }
 
   const handleSubmit = async () => {
-    if ((!newComment.trim() && attachments.length === 0) || !currentUser) return
-    
+    if (isSubmitting || (!newComment.trim() && !attachments.length) || !currentUser) return
+    setSubmitError("")
     setIsSubmitting(true)
     try {
       let uploadedFiles: Attachment[] = []
       if (attachments.length > 0) {
         setIsUploading(true)
         uploadedFiles = await uploadAttachments()
+        if (uploadedFiles.length !== attachments.length) return
         setIsUploading(false)
       }
       
@@ -185,7 +184,7 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
       if (fileInputRef.current) fileInputRef.current.value = ""
       
     } catch (err) {
-      console.error("Error submitting comment:", err)
+      setSubmitError("Could not save your comment. Your draft is still here. Please retry.")
     } finally {
       setIsSubmitting(false)
       setIsUploading(false)
@@ -270,7 +269,8 @@ export function TaskComments({ taskId, currentUser }: TaskCommentsProps) {
       </div>
       
       {/* Input Area */}
-      <div className="studio-compose">
+      <div className="studio-compose" inert={isSubmitting}>
+        {submitError && <p role="alert" className="mb-2 text-xs text-red-600">{submitError}</p>}
         {/* Attachment Previews */}
         {attachments.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">

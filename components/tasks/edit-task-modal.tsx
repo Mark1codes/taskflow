@@ -1,4 +1,6 @@
 "use client"
+import { deadlineChanges, deadlineInput } from "@/utils/deadline"
+import { saveAssignments } from "@/utils/task-assignments"
 import { Person } from "../core/studio"
 import { useState, useEffect, useRef } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogDescription, DialogTitle, DialogFooter } from "@/components/ui/dialog"
@@ -15,21 +17,28 @@ interface EditTaskModalProps {
   onClose: () => void
   task: any
   currentUser: any
+  onRefresh?: () => Promise<void>
   onSave: (taskId: string, updates: any) => Promise<void> | void
 }
 
 type AppUser = { id: string; full_name: string; avatar_url?: string }
 
-export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskModalProps) {
+export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave, onRefresh }: EditTaskModalProps) {
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [priority, setPriority] = useState("")
   const [category, setCategory] = useState("")
   const [dueDate, setDueDate] = useState("")
+  const [timed, setTimed] = useState(false)
+  const [saveError, setSaveError] = useState("")
+  const savedFields = useRef("")
+  const savedDeadline = useRef<string | null>(null)
+  const assignmentIds = useRef<string[]>([])
   const [isSaving, setIsSaving] = useState(false)
 
   // Assignee state
   const [users, setUsers] = useState<AppUser[]>([])
+  const [directoryError, setDirectoryError] = useState(false)
   const [usersLoading, setUsersLoading] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -41,20 +50,20 @@ export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: Ed
     if (isOpen) {
       const fetchUsers = async () => {
         setUsersLoading(true)
+        setDirectoryError(false)
         try {
           const { data: { session } } = await supabase.auth.getSession()
-          if (!session) return
+          if (!session) throw new Error("Sign in required")
           
           const res = await fetch('/api/users', {
             headers: { Authorization: `Bearer ${session.access_token}` }
           })
           
-          if (res.ok) {
-            const json = await res.json()
-            setUsers(json.users as AppUser[])
-          }
-        } catch (err) {
-          console.error("Error fetching users for edit modal:", err)
+          if (!res.ok) throw new Error("Directory unavailable")
+          setUsers((await res.json()).users)
+        } catch {
+          setUsers([])
+          setDirectoryError(true)
         } finally {
           setUsersLoading(false)
         }
@@ -63,32 +72,24 @@ export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: Ed
     }
   }, [isOpen])
 
-  // Initialize state when task changes OR users finish loading
+  // Loading avatars must never overwrite a draft.
   useEffect(() => {
-    if (task && isOpen) {
-      setTitle(task.title || "")
-      setDescription(task.description || "")
-      setPriority(task.priority || "low")
-      setCategory(task.category || "Work")
-      setDueDate(task.due_date ? new Date(task.due_date).toISOString().slice(0, 16) : "")
-      
-      // Populate assignees from existing task, mapping against fetched users to get avatar URLs
-      if (task.task_assignees) {
-        const existingAssignees = task.task_assignees.map((a: any) => {
-          // Try to find the user in the fully loaded users list to get their avatar
-          const matchedUser = users.find(u => u.id === a.user_id)
-          return {
-            id: a.user_id,
-            full_name: a.user_name,
-            avatar_url: matchedUser?.avatar_url
-          }
-        })
-        setSelectedUsers(existingAssignees)
-      } else {
-        setSelectedUsers([])
-      }
-    }
-  }, [task, isOpen, users])
+    if (!task || !isOpen) return
+    setTitle(task.title || "")
+    setDescription(task.description || "")
+    setPriority(task.priority || "low")
+    setCategory(task.category || "")
+    const input = deadlineInput(task.due_date)
+    setDueDate(input)
+    setTimed(input.includes("T"))
+    setSaveError("")
+    savedFields.current = ""
+    savedDeadline.current = task.due_date || null
+    assignmentIds.current = (task.task_assignees || []).map((a: any) => a.user_id)
+    setSelectedUsers((task.task_assignees || []).map((a: any) => ({
+      id: a.user_id, full_name: a.user_name,
+    })))
+  }, [task, isOpen])
 
   // Click outside to close picker
   useEffect(() => {
@@ -120,44 +121,29 @@ export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: Ed
   )
 
   const handleSave = async () => {
-    if (!task) return
+    if (!task || isSaving) return
     setIsSaving(true)
+    setSaveError("")
+    let detailsSaved = false
     try {
-      // 1. Update basic task info
-      await onSave(task.id, {
-        title,
-        description,
-        priority,
-        category,
-        due_date: dueDate ? new Date(dueDate).toISOString() : null
-      })
-
-      // 2. Diff and update assignees
-      const existingIds = (task.task_assignees || []).map((a: any) => a.user_id)
-      const selectedIds = selectedUsers.map(u => u.id)
-      
-      const toAdd = selectedUsers.filter(u => !existingIds.includes(u.id))
-      const toRemove = existingIds.filter((id: string) => !selectedIds.includes(id))
-
-      // Insert new assignees
-      if (toAdd.length > 0) {
-        const assigneesToInsert = toAdd.map(u => ({
-          task_id: task.id,
-          user_id: u.id,
-          user_name: u.full_name,
-          status: u.id === currentUser?.id ? 'accepted' : 'pending' // auto-accept if assigning yourself
-        }))
-        await supabase.from('task_assignees').insert(assigneesToInsert)
+      const updates = { title: title.trim(), description, priority, category: category || null,
+        ...deadlineChanges(savedDeadline.current, dueDate) }
+      const signature = JSON.stringify([title, description, priority, category, dueDate])
+      if (signature !== savedFields.current) {
+        await onSave(task.id, updates)
+        savedFields.current = signature
+        if (updates.due_date !== undefined) savedDeadline.current = updates.due_date
       }
-
-      // Delete removed assignees
-      if (toRemove.length > 0) {
-        await supabase.from('task_assignees').delete().eq('task_id', task.id).in('user_id', toRemove)
-      }
-
+      detailsSaved = true
+      const original = assignmentIds.current
+      assignmentIds.current = [...new Set([...original, ...selectedUsers.map(u => u.id)])]
+      await saveAssignments(task.id, currentUser.id, selectedUsers, original)
+      await onRefresh?.()
       onClose()
     } catch (err) {
-      console.error("Failed to update task", err)
+      setSaveError(detailsSaved
+        ? "Task details saved. Could not verify all assignments. Retry to finish saving."
+        : err instanceof Error ? err.message : "Could not save task changes. Try again.")
     } finally {
       setIsSaving(false)
     }
@@ -166,7 +152,7 @@ export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: Ed
   if (!task) return null
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isSaving && onClose()}>
       <DialogContent className="studio-edit w-[95vw] sm:max-w-[880px] max-h-[94dvh] grid-rows-[auto_minmax(0,1fr)_auto] rounded-2xl gap-0 p-0 overflow-hidden bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800">
         <DialogHeader className="px-6 py-4 border-b border-slate-100 dark:border-slate-800/60 bg-card">
           <DialogTitle className="text-xl tracking-tight font-semibold text-slate-900 dark:text-slate-100">
@@ -175,7 +161,7 @@ export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: Ed
           <DialogDescription className="sr-only">Update task details, assignees and scheduling.</DialogDescription>
         </DialogHeader>
 
-        <div className="grid max-h-[74dvh] min-w-0 overflow-y-auto md:grid-cols-[1fr_330px]">
+        <div inert={isSaving} className="grid max-h-[74dvh] min-w-0 overflow-y-auto md:grid-cols-[1fr_330px]">
           <section className="min-w-0 space-y-4 p-4 md:p-6">
           <div className="space-y-2">
             <Label htmlFor="title" className="text-sm font-medium text-foreground">Task title</Label>
@@ -213,7 +199,7 @@ export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: Ed
                   <div className="flex flex-1 flex-wrap gap-1.5">
                     {selectedUsers.map(u => (
                       <span key={u.id} className="flex items-center gap-1.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 pl-1 pr-2 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-                        <Person small name={u.full_name || "User"} src={u.avatar_url} />
+                        <Person small name={u.full_name || "User"} src={users.find(person => person.id === u.id)?.avatar_url || u.avatar_url} />
                         {u.full_name}
                         <X 
                           className="h-3 w-3 cursor-pointer text-slate-400 hover:text-slate-600 ml-0.5" 
@@ -255,7 +241,8 @@ export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: Ed
                   {usersLoading && (
                     <li className="px-3 py-4 text-center text-xs text-slate-500">Loading members...</li>
                   )}
-                  {!usersLoading && filteredUsers.length === 0 && (
+                  {directoryError && <li role="alert" className="px-3 py-2 text-xs text-red-600">Could not load members. Check your connection and reopen this form.</li>}
+                  {!directoryError && !usersLoading && filteredUsers.length === 0 && (
                     <li className="px-3 py-4 text-center text-xs text-slate-500">
                       {search ? `No results for "${search}"` : 'No members found'}
                     </li>
@@ -327,16 +314,23 @@ export function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: Ed
           <div className="space-y-2">
             <Label className="text-sm font-medium text-foreground" htmlFor="edit-due">Due date</Label>
             <Input
-              id="edit-due" type="datetime-local"
+              id="edit-due" type={timed ? "datetime-local" : "date"}
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               className="bg-card border-slate-200 dark:border-slate-800"
             />
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={timed} onChange={e => {
+                setTimed(e.target.checked)
+                if (dueDate) setDueDate(dueDate.slice(0,10) + (e.target.checked ? "T09:00" : ""))
+              }}/> Include local time
+            </label>
           </div>
           </section>
         </div>
 
         <DialogFooter className="flex-row justify-end gap-2 px-6 py-4 border-t border-slate-100 dark:border-slate-800/60 bg-card">
+          {saveError && <p role="alert" className="mr-auto text-sm text-red-600">{saveError}</p>}
           <Button variant="outline" onClick={onClose} disabled={isSaving}>Cancel</Button>
           <Button 
             className="bg-foreground hover:bg-foreground/85 text-background" 

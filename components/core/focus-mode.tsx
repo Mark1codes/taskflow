@@ -1,11 +1,13 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Play, Pause, RotateCcw, CheckCircle2, Timer, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+
+export const DEFAULT_FOCUS_MINUTES = 25
 
 interface FocusModeProps {
   task: any
@@ -14,13 +16,20 @@ interface FocusModeProps {
 }
 
 export function FocusMode({ task, onClose, onComplete }: FocusModeProps) {
-  const [focusTimeSetting, setFocusTimeSetting] = useState(25 * 60)
+  const [focusTimeSetting, setFocusTimeSetting] = useState(DEFAULT_FOCUS_MINUTES * 60)
   const BREAK_TIME = 5 * 60 // 5 minutes in seconds
 
   const [timeLeft, setTimeLeft] = useState(focusTimeSetting)
   const [isActive, setIsActive] = useState(false)
   const [mode, setMode] = useState<'focus' | 'break'>('focus')
   const [totalSecondsSpent, setTotalSecondsSpent] = useState(0)
+
+  const audio = useRef<AudioContext | null>(null)
+  const [notice, setNotice] = useState("")
+  useEffect(() => () => {
+    void audio.current?.close()
+    audio.current = null
+  }, [])
 
   const handleSettingChange = (minutes: number) => {
     const seconds = minutes * 60
@@ -41,10 +50,28 @@ export function FocusMode({ task, onClose, onComplete }: FocusModeProps) {
         }
       }, 1000)
     } else if (isActive && timeLeft === 0) {
-      // Play sound
-      const audio = new Audio('/bell.mp3') // Optional if exists
-      audio.play().catch(() => {})
-      
+      const message = mode === "focus" ? "Focus complete. Time for a break." : "Break complete. Ready to focus?"
+      setNotice(message)
+      try {
+        const ctx = audio.current
+        if (!ctx || ctx.state !== "running") throw new Error()
+        // A short bell with a softer overtone and a smooth decay.
+        for (const [frequency, volume] of [[880, 0.16], [1760, 0.04]]) {
+          const tone = ctx.createOscillator()
+          const gain = ctx.createGain()
+          const now = ctx.currentTime
+          tone.frequency.value = frequency
+          gain.gain.setValueAtTime(0, now)
+          gain.gain.linearRampToValueAtTime(volume, now + 0.012)
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.3)
+          tone.connect(gain).connect(ctx.destination)
+          tone.start(now)
+          tone.stop(now + 1.35)
+        }
+      } catch {
+        setNotice(message + " Sound unavailable.")
+      }
+
       // Auto-switch mode
       setIsActive(false)
       if (mode === 'focus') {
@@ -58,7 +85,19 @@ export function FocusMode({ task, onClose, onComplete }: FocusModeProps) {
     return () => clearInterval(interval)
   }, [isActive, timeLeft, mode, focusTimeSetting])
 
-  const toggleTimer = () => setIsActive(!isActive)
+  const toggleTimer = () => {
+    if (!isActive) {
+      setNotice("")
+      // Unlock audio from a user gesture, before the timer runs.
+      try {
+        audio.current ??= new AudioContext()
+        void audio.current.resume().catch(() => setNotice("Sound unavailable. Watch for the timer alert."))
+      } catch {
+        setNotice("Sound unavailable. Watch for the timer alert.")
+      }
+    }
+    setIsActive(!isActive)
+  }
   const stopTimer = () => {
     setIsActive(false)
     setTimeLeft(mode === 'focus' ? focusTimeSetting : BREAK_TIME)
@@ -115,6 +154,7 @@ export function FocusMode({ task, onClose, onComplete }: FocusModeProps) {
             </Popover>}
           </div>
         </div>
+        <p role="status" className="text-sm text-emerald-700 empty:hidden">{notice}</p>
         <div className="flex items-center gap-3">
           <Button variant="outline" aria-label="Reset timer" title="Reset timer" onClick={stopTimer}><RotateCcw size={16}/></Button>
           <Button className="min-w-32 gap-2" onClick={toggleTimer}>

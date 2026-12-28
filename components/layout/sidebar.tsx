@@ -1,22 +1,28 @@
 "use client"
+import { AssistantMascot } from "@/components/ai/assistant-mascot"
 
+import { useState } from "react"
 import {
-  House, Plus, CheckSquare, Calendar, Kanban, Activity,
-  Settings, Menu, Bot, Sparkles, Zap,
-  ChevronLeft, Mail, UserPlus, Users,
-  PanelLeftClose, PanelLeftOpen, Search
+  House, Plus, CheckSquare, Calendar, Kanban, Activity, Settings, Sparkles,
+  ChevronLeft, ChevronRight, Mail, UserPlus, Users, Play, Timer, ArrowLeft, Sun, Moon,
 } from "lucide-react"
 import { BrandLogo } from "@/components/layout/brand-logo"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import { useState } from "react"
+import { Command, CommandInput, CommandList, CommandItem, CommandEmpty } from "@/components/ui/command"
+import { DEFAULT_FOCUS_MINUTES } from "@/components/core/focus-mode"
+import styles from "./sidebar.module.css"
+
+export type SidebarTheme = "porcelain" | "graphite"
 
 interface SidebarProps {
+  theme: SidebarTheme
+  onThemeChange: (theme: SidebarTheme) => void
   activeView: string
   onViewChange: (view: string) => void
-  invitationsCount?: number
-  inboxCount?: number
-  onOpenSearch?: () => void
+  invitationsCount: number
+  inboxCount: number
+  tasks: {id:string; title:string; status:string}[]
+  onFocus: (id:string) => void
+  mobile?: boolean
 }
 
 const overviewNav = [
@@ -27,7 +33,6 @@ const overviewNav = [
 
 const tasksNav = [
   { id: "tasks",       label: "My Tasks",    icon: CheckSquare },
-  { id: "add-task",    label: "Add Task",    icon: Plus },
   { id: "kanban",      label: "Board",       icon: Kanban },
   { id: "calendar",    label: "Calendar",    icon: Calendar },
 ]
@@ -42,121 +47,112 @@ const settingsNav = [
 ]
 
 const aiNav = [
-  { id: "ai-assistant",    label: "AI Assistant",    icon: Bot },
+  { id: "ai-assistant",    label: "AI Assistant",    icon: AssistantMascot },
   { id: "smart-suggestions",label: "Smart Suggestions", icon: Sparkles },
 ]
 
-function NavGroup({ label, items, activeView, onViewChange, collapsed, invitationsCount = 0, inboxCount = 0 }: {
-  label: string
-  items: typeof overviewNav
-  activeView: string
-  onViewChange: (v: string) => void
-  collapsed: boolean
-  invitationsCount?: number
-  inboxCount?: number
-}) {
-  return (
-    <div className="space-y-1">
-      {!collapsed && (
-        <p className="sr-only">
-          {label}
-        </p>
-      )}
-      {items.map(item => {
-        const Icon = item.icon
-        const active = activeView === item.id
-        return (
-          <button
-            key={item.id}
-            aria-current={active ? "page" : undefined}
-            onClick={() => onViewChange(item.id)}
-            title={collapsed ? item.label : undefined}
-            className={cn(
-              "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-normal transition-all duration-150 group",
-              active
-                ? "bg-black/[.065] text-slate-950 font-semibold dark:bg-white/10 dark:text-white"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
-            )}
-          >
-            <div className="relative">
-              <Icon className={cn("h-4 w-4 shrink-0", active ? "text-foreground" : "text-slate-500 group-hover:text-slate-950 dark:group-hover:text-white")} />
-              {item.id === "invitations" && invitationsCount > 0 && (
-                <span className={cn(
-                  "absolute flex items-center justify-center rounded-full bg-blue-500 text-white font-bold",
-                  collapsed ? "-top-1 -right-1 h-2 w-2" : "hidden"
-                )} />
-              )}
-              {item.id === "inbox" && inboxCount > 0 && (
-                <span className={cn(
-                  "absolute flex items-center justify-center rounded-full bg-blue-500 text-white font-bold",
-                  collapsed ? "-top-1 -right-1 h-2 w-2" : "hidden"
-                )} />
-              )}
-            </div>
-            {!collapsed && (
-              <div className="flex flex-1 items-center justify-between min-w-0">
-                <span className="truncate">{item.label}</span>
-                {item.id === "invitations" && invitationsCount > 0 && (
-                  <span className="flex h-5 items-center justify-center rounded-full bg-neutral-200 px-1.5 text-[11px] font-medium text-neutral-900 shrink-0">
-                    {invitationsCount}
-                  </span>
-                )}
-                {item.id === "inbox" && inboxCount > 0 && (
-                  <span className="flex h-5 items-center justify-center rounded-full bg-neutral-200 px-1.5 text-[11px] font-medium text-neutral-900 shrink-0">
-                    {inboxCount}
-                  </span>
-                )}
-              </div>
-            )}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-export function Sidebar({ activeView, onViewChange, invitationsCount = 0, inboxCount = 0, onOpenSearch }: SidebarProps) {
+export function Sidebar({ theme, onThemeChange, activeView, onViewChange, invitationsCount, inboxCount, tasks, onFocus, mobile }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const compact = collapsed && !choosing
+
+  function navigate(view: string) {
+    setChoosing(false)
+    onViewChange(view)
+  }
+
+  function renderLink({ id, label, icon: Icon }: typeof overviewNav[number] | typeof aiNav[number]) {
+    const count = id === "inbox" ? inboxCount : id === "invitations" ? invitationsCount : 0
+    const active = activeView === id
+    return (
+      <button key={id} className={styles.link} aria-current={active ? "page" : undefined}
+        title={compact ? label : undefined} onClick={() => navigate(id)}>
+        <Icon size={id === "ai-assistant" ? 21 : 17} className={id === "ai-assistant" ? "-mx-0.5" : undefined} strokeWidth={1.75} aria-hidden="true"/>
+        <span className={compact ? "sr-only" : styles.label}>{label}</span>
+        {count > 0 ? <span className={styles.count}>{count}</span> :
+          active && !compact && <span className={styles.dot}/>}
+      </button>
+    )
+  }
+
+  const add = (
+    <button className={styles.add} onClick={() => navigate("add-task")}
+      aria-current={activeView === "add-task" ? "page" : undefined} title="Add task">
+      <Plus size={17}/><span className={compact ? "sr-only" : undefined}>Add task</span>
+    </button>
+  )
 
   return (
-    <div className={cn(
-      "flex h-full flex-col bg-[#fafafa] dark:bg-slate-950 border-r border-slate-200/80 dark:border-slate-800 transition-[width] duration-200",
-      collapsed ? "w-16" : "w-60"
-    )}>
-      {/* Logo */}
-      <div className={cn("h-[72px] flex items-center px-4 shrink-0", collapsed ? "justify-center px-0" : "")}>
-        <BrandLogo showText={!collapsed} className={collapsed ? "w-8 dark:invert" : "w-[145px] dark:invert"} />
+    <aside className={styles.sidebar} data-theme={theme} data-compact={compact} aria-label="TaskFlow workspace">
+      <div className={styles.brand}>
+        {!compact && <BrandLogo light={theme === "graphite"} className="w-[134px]"/>}
+        {!mobile && !choosing && (
+          <button className={styles.collapse} onClick={()=>setCollapsed(!collapsed)}
+            aria-expanded={!collapsed} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+            {collapsed ? <ChevronRight size={16}/> : <ChevronLeft size={16}/>}
+          </button>
+        )}
       </div>
 
-      {/* Nav */}
-      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
-        <NavGroup label="Overview" items={overviewNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} inboxCount={inboxCount} />
-        <NavGroup label="Tasks" items={tasksNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} />
-        {!collapsed && <div className="border-t border-slate-200 dark:border-slate-800 my-2" />}
-        <NavGroup label="Team" items={teamNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} invitationsCount={invitationsCount} />
-        {!collapsed && <div className="border-t border-slate-200 dark:border-slate-800 my-2" />}
-        <NavGroup label="AI" items={aiNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} />
-        <NavGroup label="System" items={settingsNav} activeView={activeView} onViewChange={onViewChange} collapsed={collapsed} />
-      </nav>
-
-      {/* Bottom Collapse Button */}
-      <div className="p-3 border-t border-slate-200 dark:border-slate-800 shrink-0">
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className={cn(
-            "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-normal transition-all duration-150 group",
-            "text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800",
-            collapsed ? "justify-center px-0" : ""
-          )}
-          title={collapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-        >
-          {collapsed ? (
-            <PanelLeftOpen className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-slate-950 dark:group-hover:text-white" />
-          ) : (
-            <PanelLeftClose className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-slate-950 dark:group-hover:text-white" />
-          )}
-        </button>
-      </div>
-    </div>
+      {choosing ? (
+        <div className="flex min-h-0 flex-1 flex-col gap-3 px-1 pb-4" onKeyDown={event=>{
+          if (event.key === "Escape") { event.stopPropagation(); setChoosing(false) }
+        }}>
+          <button className={styles.link} onClick={()=>setChoosing(false)}><ArrowLeft size={16}/>Back to menu</button>
+          <div className="px-2">
+            <p className="text-base font-semibold">Focus mode</p>
+            <p className="mt-1 text-xs opacity-75">Choose an open task to focus on.</p>
+          </div>
+          <Command label="Choose a task" className="min-h-0 flex-1 bg-transparent text-inherit">
+            <CommandInput autoFocus placeholder="Find a task" className="text-inherit placeholder:text-current placeholder:opacity-60"/>
+            <CommandList className="max-h-none flex-1 pt-2">
+              <CommandEmpty>No open tasks found</CommandEmpty>
+              {tasks.filter(t=>t.status!=="completed").map(task=>(
+                <CommandItem key={task.id} value={task.id} keywords={[task.title]}
+                  className={styles.choice}
+                  onSelect={()=>{setChoosing(false); onFocus(task.id)}}>
+                  <Timer size={15} className="shrink-0 text-[var(--sidebar-accent)]"/>
+                  <span className="truncate">{task.title}</span>
+                </CommandItem>
+              ))}
+            </CommandList>
+          </Command>
+          {add}
+        </div>
+      ) : (
+        <nav className={styles.menu} aria-label="Workspace">
+          <div className={styles.group}>{overviewNav.map(renderLink)}</div>
+          <div className={styles.group}>{tasksNav.map(renderLink)}{add}</div>
+          <div className={styles.group}>{teamNav.map(renderLink)}{aiNav.map(renderLink)}</div>
+          <div className={styles.focusArea}>
+            <button className={styles.focus} title="Focus mode" aria-label="Focus mode" onClick={()=>setChoosing(true)}>
+              {compact ? <Timer size={18}/> : <>
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none" strokeWidth="4" aria-hidden="true">
+                  <circle cx="20" cy="20" r="17" stroke="var(--sidebar-track)"/>
+                  <circle cx="20" cy="20" r="17" stroke="var(--sidebar-accent)" strokeDasharray="37 107" strokeLinecap="round" transform="rotate(-90 20 20)"/>
+                </svg>
+                <span className="flex-1 text-left">Focus mode<span className="block font-normal tabular-nums opacity-85">{DEFAULT_FOCUS_MINUTES}:00</span></span>
+                <span className={styles.play}><Play size={13} fill="currentColor"/></span>
+              </>}
+            </button>
+          </div>
+          <div className={styles.settings}>
+            {settingsNav.map(renderLink)}
+            <div role="group" aria-label="Sidebar theme" className={styles.themeSwitch}>
+              {(["porcelain", "graphite"] as const).map(option => {
+                const Icon = option === "porcelain" ? Sun : Moon
+                const label = option === "porcelain" ? "Porcelain light sidebar" : "Graphite dark sidebar"
+                return (
+                  <button key={option} type="button" aria-label={label} title={label}
+                    aria-pressed={theme === option} onClick={() => onThemeChange(option)}>
+                    <Icon size={15} aria-hidden="true"/>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </nav>
+      )}
+    </aside>
   )
 }

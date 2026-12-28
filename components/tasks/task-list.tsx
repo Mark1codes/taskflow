@@ -42,7 +42,7 @@ interface TaskListProps {
   shared?: boolean
   onRefresh?: () => Promise<void>
   tasks: Task[]
-  onUpdateTask: (taskId: string, updates: any) => void
+  onUpdateTask: (taskId: string, updates: any) => Promise<boolean>
   onDeleteTask: (taskId: string) => void
   user: any
   isLoading?: boolean
@@ -81,6 +81,7 @@ export function TaskList({ onAdd, shared, onRefresh, heading = "My Tasks", tasks
       }
     }
   }, [openTaskId, tasks, onClearOpenTask])
+  const [attachmentError, setAttachmentError] = useState(false)
   const [attachmentsMap, setAttachmentsMap] = useState<Record<string, any[]>>({})
   const [userMap, setUserMap] = useState<Record<string, {name: string; avatarUrl?: string}>>({})
   const [isLoadingUsers, setIsLoadingUsers] = useState(true)
@@ -118,15 +119,19 @@ export function TaskList({ onAdd, shared, onRefresh, heading = "My Tasks", tasks
 
   // Fetch attachments for all visible tasks whenever the task list changes
   useEffect(() => {
+    let cancelled = false
+    setAttachmentError(false)
     const ids = initialTasks.map(t => t.id)
     if (ids.length === 0) return
     supabase.from('task_attachments').select('id,task_id,file_name,file_type,url').in('task_id', ids)
-      .then(({ data }) => {
-        if (!data) return
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error || !data) return setAttachmentError(true)
         const map: Record<string, any[]> = {}
         data.forEach(att => { if (!map[att.task_id]) map[att.task_id] = []; map[att.task_id].push(att) })
         setAttachmentsMap(map)
       })
+    return () => { cancelled = true }
   }, [initialTasks])
 
   // Real-time updates are handled by the parent task-manager-app.tsx.
@@ -245,6 +250,7 @@ export function TaskList({ onAdd, shared, onRefresh, heading = "My Tasks", tasks
             {onAdd && <Button className="gap-2" onClick={onAdd}><Plus size={16}/>Add task</Button>}
           </div>
         </header>
+        {attachmentError && <Alert variant="destructive"><AlertDescription>Attachments could not be loaded. Refresh to retry.</AlertDescription></Alert>}
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {shared && <div className="mt-6 flex h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
           {statusOrder.map((key,i)=><div key={key} className={["bg-stone-300","bg-amber-400","bg-emerald-700"][i]} style={{width:100*(counts[key] || 0)/Math.max(1,tasks.length)+"%"}}/>)}
@@ -395,9 +401,10 @@ export function TaskList({ onAdd, shared, onRefresh, heading = "My Tasks", tasks
         onClose={() => setEditingTask(null)}
         task={editingTask}
         currentUser={user}
+        onRefresh={onRefresh}
         onSave={async (taskId, updates) => {
-          await onUpdateTask(taskId, updates)
-          setEditingTask(null)
+          const saved = await onUpdateTask(taskId, updates)
+          if (saved === false) throw new Error("Could not save task details. Check your connection and permissions.")
         }}
       />
 

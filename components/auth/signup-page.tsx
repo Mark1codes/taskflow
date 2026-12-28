@@ -3,6 +3,7 @@
 import type React from "react"
 import Link from "next/link"
 import supabase from "@/utils/supabase"
+import { passwordError } from "@/utils/password-validation"
 import { useState } from "react"
 import { BrandLogo } from "@/components/layout/brand-logo"
 import { Button } from "@/components/ui/button"
@@ -29,11 +30,8 @@ export function SignUpPage({ onSignUp, onLogin, onBack }: SignUpPageProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setIsLoading(true); setError("")
     if (formData.password !== formData.confirmPassword) { setError("Passwords don't match"); setIsLoading(false); return }
-    if (formData.password.length < 8) { setError("Password must be at least 8 characters"); setIsLoading(false); return }
-    if (!/[A-Z]/.test(formData.password)) { setError("Password must include at least one uppercase letter"); setIsLoading(false); return }
-    if (!/[a-z]/.test(formData.password)) { setError("Password must include at least one lowercase letter"); setIsLoading(false); return }
-    if (!/[0-9]/.test(formData.password)) { setError("Password must include at least one number"); setIsLoading(false); return }
-    if (!/[^A-Za-z0-9]/.test(formData.password)) { setError("Password must include at least one special character (e.g. !@#$)"); setIsLoading(false); return }
+    const validationError = passwordError(formData.password)
+    if (validationError) { setError(validationError); setIsLoading(false); return }
     try {
       const { data, error: authError } = await supabase.auth.signUp({ email: formData.email, password: formData.password, options: { data: { full_name: formData.name } } })
       if (authError) { setError(authError.message); setIsLoading(false); return }

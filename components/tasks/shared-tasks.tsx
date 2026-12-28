@@ -6,7 +6,7 @@ import { StudioEmpty } from "../core/studio-art"
 interface SharedTasksProps {
   onRefresh?: () => Promise<void>
   tasks: any[]
-  onUpdateTask: (taskId: string, updates: any) => void
+  onUpdateTask: (taskId: string, updates: any) => Promise<boolean>
   onDeleteTask: (taskId: string) => void
   user: any
   isLoading?: boolean

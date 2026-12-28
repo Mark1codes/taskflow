@@ -1,7 +1,8 @@
 "use client"
+import { normalizeDeadline } from "@/utils/deadline"
 
 import { useState, useEffect } from "react"
-import { Sidebar } from "@/components/layout/sidebar"
+import { Sidebar, type SidebarTheme } from "@/components/layout/sidebar"
 import "./studio.css"
 import { Person } from "./studio"
 import { Dashboard } from "@/components/core/dashboard"
@@ -31,6 +32,8 @@ import { ActivityFeed } from "@/components/core/activity-feed"
 import { Inbox } from "@/components/tasks/inbox"
 import { InvitationsPage } from "@/components/tasks/invitations-page"
 import supabase from '@/utils/supabase'
+
+const sidebarThemeKey = "taskflow.sidebar.theme"
 
 interface Task {
   id: string
@@ -70,10 +73,28 @@ interface TaskManagerAppProps {
 
 export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppProps) {
   const [activeView, setActiveView] = useState("dashboard")
+  const [sidebarTheme, setSidebarTheme] = useState<SidebarTheme>("porcelain")
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(sidebarThemeKey) === "graphite") setSidebarTheme("graphite")
+    } catch {
+      // Private browsing can restrict storage. Keep the in-memory preference.
+    }
+  }, [])
+
+  const changeSidebarTheme = (theme: SidebarTheme) => {
+    setSidebarTheme(theme)
+    try {
+      localStorage.setItem(sidebarThemeKey, theme)
+    } catch {
+      // The theme still works for this session.
+    }
+  }
+
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [tasks, setTasks] = useState<Task[]>([])
   const [currentUser, setCurrentUser] = useState<User | null>(initialUser)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(Boolean(initialUser))
   const [focusedTask, setFocusedTask] = useState<Task | null>(null)
   const [aiSessionId, setAiSessionId] = useState<string | null>(null)
   const [pendingInvitations, setPendingInvitations] = useState<Task[]>([])
@@ -176,7 +197,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
                 setTasks(prev => {
                   const exists = prev.some(task => task.id === payload.new.id)
                   if (exists) return prev
-                  return [payload.new as Task, ...prev]
+                  return [normalizeDeadline(payload.new as Task), ...prev]
                 })
               }
               break
@@ -190,7 +211,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
                   return prev.map(task => {
                     if (task.id === payload.new.id) {
                       // Preserve the task_assignees data which isn't in the flat task payload
-                      return { ...task, ...payload.new } as Task
+                      return normalizeDeadline({ ...task, ...payload.new } as Task)
                     }
                     return task
                   })
@@ -266,7 +287,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
       const allTasks = [...(ownedTasks || []), ...assignedTasks]
       allTasks.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       
-      setTasks(allTasks)
+      setTasks(allTasks.map(t => normalizeDeadline(t)))
     } catch (error) {
       console.error('Error fetching tasks:', error)
       setTasks([])
@@ -293,7 +314,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
       .select('*, task_assignees(*)')
       .in('id', refs.map(r => r.task_id))
       
-    setPendingInvitations(data || [])
+    setPendingInvitations((data || []).map(t => normalizeDeadline(t)))
   }
 
   const handleAcceptInvitation = async (taskId: string) => {
@@ -330,15 +351,15 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
 
   const addTask = (newTask: Task) => {
     setTasks(prevTasks => {
-      // Avoid duplicates - check if task already exists
-      const exists = prevTasks.some(task => task.id === newTask.id)
-      if (exists) return prevTasks
-      return [newTask, ...prevTasks]
+      const saved = normalizeDeadline(newTask)
+      return prevTasks.some(task => task.id === saved.id)
+        ? prevTasks.map(task => task.id === saved.id ? { ...task, ...saved } : task)
+        : [saved, ...prevTasks]
     })
   }
 
   const updateTask = async (taskId: string, updates: Partial<Task>) => {
-    if (!currentUser) return
+    if (!currentUser) return false
     try {
       const existingTask = tasks.find(task => task.id === taskId)
       const now = new Date().toISOString()
@@ -374,17 +395,20 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
         query = query.eq('user_id', currentUser.id)
       }
 
-      const { error } = await query
+      const { error } = await query.select("id").single()
 
       if (error) {
         console.error("Error updating task:", error)
         // Revert optimistic update on error
         await fetchTasks(currentUser.id)
+        return false
       }
+      return true
     } catch (error) {
       console.error("Error updating task:", error)
       // Revert optimistic update on error
       if (currentUser) await fetchTasks(currentUser.id)
+      return false
     }
   }
 
@@ -489,7 +513,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
           />
         )
       case "settings":
-        return <Settings user={currentUser} />
+        return <Settings user={currentUser} sidebarTheme={sidebarTheme} onSidebarThemeChange={changeSidebarTheme} />
       case "profile":
         return <ProfilePage user={currentUser} onUpdateUser={handleUpdateUser} />
       case "ai-assistant":
@@ -530,12 +554,29 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
 
   const inboxCount = inboxNotificationKeys.filter(id => !readInboxTaskIds.includes(id)).length
 
+  const sidebarProps = {
+    theme: sidebarTheme,
+    onThemeChange: changeSidebarTheme,
+    activeView,
+    onViewChange: handleViewChange,
+    invitationsCount: pendingInvitations.length,
+    inboxCount,
+    tasks,
+    onFocus: (id: string) => {
+      const task = tasks.find(t => t.id === id)
+      if (task) {
+        setIsMobileSidebarOpen(false)
+        setFocusedTask(task)
+      }
+    },
+  }
+
   return (
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
     <div className="studio flex h-dvh overflow-hidden bg-white dark:bg-slate-950">
       {/* Desktop sidebar */}
       <div className="hidden lg:block shrink-0">
-        <Sidebar activeView={activeView} onViewChange={handleViewChange} invitationsCount={pendingInvitations.length} inboxCount={inboxCount} onOpenSearch={() => setSearchOpen(true)} />
+        <Sidebar {...sidebarProps} />
       </div>
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -554,12 +595,12 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
                   <span className="sr-only">Toggle menu</span>
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="studio w-60 border-0 p-0">
+              <SheetContent side="left" className={`studio w-60 border-0 p-0 [&>button]:top-6 ${sidebarTheme === "graphite" ? "bg-[#18181a] text-white" : "bg-[#f9f9f9] text-neutral-900"}`}>
                 <SheetHeader className="sr-only">
                   <SheetTitle>Navigation Menu</SheetTitle>
                   <SheetDescription>Mobile sidebar menu</SheetDescription>
                 </SheetHeader>
-                <Sidebar activeView={activeView} onViewChange={handleViewChange} invitationsCount={pendingInvitations.length} inboxCount={inboxCount} onOpenSearch={() => setSearchOpen(true)} />
+                <Sidebar {...sidebarProps} mobile />
               </SheetContent>
             </Sheet>
 

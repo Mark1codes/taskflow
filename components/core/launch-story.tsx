@@ -110,24 +110,26 @@ const week = [
 function WeekReport() {
   const [day,setDay] = useState(4)
   const total = (key: keyof (typeof week)[number]) => week.reduce((sum,row)=>sum+row[key],0)
+  const focusMinutes = total("minutes")
+  const focusTime = `${Math.floor(focusMinutes / 60)}h ${focusMinutes % 60}m`
   const line = (key: "created" | "completed") => week.map((row,i)=>(i===0 ? "M" : "L") + (i*100+50) + " " + (160-row[key]*20)).join(" ")
   return (
     <section>
       <div className={frame}>
-        <div className="flex flex-col gap-10 lg:flex-row-reverse lg:items-end lg:justify-between">
-          <div>
+        <div className="flex flex-col gap-8 xl:flex-row-reverse xl:items-start xl:justify-between">
+          <div className="min-w-0 xl:max-w-md">
             <h2 className={heading}>How did the week go?</h2>
             <p className={copy}>Compare new tasks with completed work. On Friday, the team finished seven tasks and added just one.</p>
           </div>
-          <dl className="grid grid-cols-3 divide-x">
+          <dl className="grid min-w-0 grid-cols-3 divide-x xl:min-w-[520px]">
             {[
               { icon: CheckCircle2, label: "Completed", value: total("completed") },
               { icon: Layers, label: "New tasks", value: total("created") },
-              { icon: Clock, label: "Focus time", value: total("minutes")/60+"h" },
+              { icon: Clock, label: "Focus time", value: focusTime },
             ].map(({icon:Icon,label,value})=>(
-              <div key={label} className="flex flex-col-reverse px-3 first:pl-0 sm:px-8">
+              <div key={label} className="flex min-w-0 flex-col-reverse px-2 first:pl-0 sm:px-6 xl:px-8">
                 <dt className="text-xs text-neutral-500 sm:text-sm">{label}</dt>
-                <dd className="mb-2 flex items-center gap-2 font-display text-2xl font-medium sm:text-4xl"><Icon className="size-4 sm:size-6"/>{value}</dd>
+                <dd className="mb-2 flex min-w-0 items-center gap-2 whitespace-nowrap font-display text-2xl font-medium sm:text-3xl xl:text-4xl"><Icon className="size-4 shrink-0 sm:size-6"/>{value}</dd>
               </div>
             ))}
           </dl>

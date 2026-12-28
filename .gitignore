@@ -37,4 +37,7 @@ NOTIFICATIONS_ROADMAP.md
 state_management_guide.md
 add_completion_reply.sql
 fix_assignee_visibility.sql
-supabase/migrations/
+supabase/migrations/*
+!supabase/migrations/20261228000100_ai_usage.sql
+!supabase/migrations/20261228000200_task_workflows.sql
+!supabase/migrations/20261228000300_assistant_credits.sql

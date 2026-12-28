@@ -1,4 +1,5 @@
 "use client"
+import { AIReply } from "./ai-reply"
 
 import { useMemo, useState } from "react"
 import { AlertCircle, Sparkles, Loader2 } from "lucide-react"
@@ -30,12 +31,6 @@ const statusLabels: Record<string, string> = {
   completed: "Completed",
 }
 
-function cleanAIText(text: string) {
-  return text
-    .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/__(.*?)__/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-}
 
 export function AIWorkPlanner({ tasks, mode }: AIWorkPlannerProps) {
   const [result, setResult] = useState("")
@@ -51,21 +46,6 @@ export function AIWorkPlanner({ tasks, mode }: AIWorkPlannerProps) {
     setError("")
     setResult("")
 
-    const taskContext = tasks.length > 0
-      ? tasks.slice(0, 30).map((task) => ({
-          title: task.title,
-          description: task.description || "",
-          status: task.status,
-          priority: task.priority,
-          dueDate: task.due_date || null,
-          category: task.category || "Uncategorized",
-        }))
-      : []
-
-    const prompt = isPrioritizer
-      ? `Prioritize the user's real TaskFlow tasks below. Return a concise ordered list with the task title, why it belongs at that position, and the recommended next action. Do not invent tasks or details. If there are no tasks, say that clearly. Tasks: ${JSON.stringify(taskContext)}`
-      : `Analyze the user's real TaskFlow tasks below and provide three practical suggestions based only on this data. Mention the relevant task title for each suggestion. Do not invent tasks or claim access to data not provided. If there are no tasks, recommend creating the first task. Tasks: ${JSON.stringify(taskContext)}`
-
     try {
       const { data: { session } } = await supabase.auth.getSession()
       const token = session?.access_token
@@ -76,7 +56,7 @@ export function AIWorkPlanner({ tasks, mode }: AIWorkPlannerProps) {
           "Content-Type": "application/json",
           ...(token && { Authorization: `Bearer ${token}` })
         },
-        body: JSON.stringify({ messages: [{ type: "user", content: prompt }] }),
+        body: JSON.stringify({ feature: "suggestions", taskIds: sample.map(task => String(task.id)), prioritize: isPrioritizer }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || "The assistant could not analyze your tasks.")
@@ -101,8 +81,9 @@ export function AIWorkPlanner({ tasks, mode }: AIWorkPlannerProps) {
       <div className="grid gap-8 pt-7 lg:grid-cols-[minmax(0,1fr)_40%]">
         <section className="min-w-0 lg:order-2 lg:border-l lg:pl-8" aria-live="polite">
           <h2 className="text-xl">Recommendations</h2>
+          <p className="mt-2 text-xs text-muted-foreground">No Assistant credits needed.</p>
           {error ? <p role="alert" className="mt-6 flex gap-2 text-sm text-red-600"><AlertCircle className="size-5 shrink-0"/>{error}</p>
-            : result ? <div className="mt-5 whitespace-pre-wrap border-l-2 border-emerald-600 pl-5 text-sm leading-7 [overflow-wrap:anywhere]">{cleanAIText(result)}</div>
+            : result ? <div className="mt-5 border-l-2 border-emerald-600 pl-5 text-sm leading-7 [overflow-wrap:anywhere]"><AIReply content={result}/></div>
             : <StudioEmpty scene="plan" title={isGenerating ? "Reviewing your tasks..." : tasks.length ? "Ready to review" : "Start with a task"}>
                 {tasks.length ? "Analyze your tasks to see suggested next steps based on priorities, deadlines and status." : "Create a task to get recommendations for your workspace."}
               </StudioEmpty>}

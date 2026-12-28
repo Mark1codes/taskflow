@@ -1,13 +1,19 @@
 "use client"
 import Link from "next/link"
 import { LaunchStory } from "./launch-story"
+import { Dashboard } from "./dashboard"
+import { KanbanBoard } from "@/components/tasks/kanban-board"
+import { AssistantMascot } from "@/components/ai/assistant-mascot"
+import { StudioArt } from "./studio-art"
+import { Sidebar } from "@/components/layout/sidebar"
+import { Person, localKey } from "./studio"
 
 import { BrandLogo } from "@/components/layout/brand-logo"
 import { Button } from "@/components/ui/button"
 import {
   ArrowDown,
   ArrowRight,
-  Bell, CalendarDays, Columns3, Flag,
+  Bell, CalendarDays, Kanban, Flag,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -25,6 +31,9 @@ import {
   Search,
   Layers3,
   MessageSquare,
+  History,
+  Coins,
+  Paperclip,
   Settings2,
   Sparkles,
   Users,
@@ -127,8 +136,8 @@ function DetailView({ detail, onBack, onSignUp }: { detail: NavDetail; onBack: (
 
 const views = [
   { name: "Workspace", icon: Layers3 },
-  { name: "Kanban board", icon: Columns3 },
-  { name: "AI assistant", icon: Sparkles },
+  { name: "Kanban board", icon: Kanban },
+  { name: "AI assistant", icon: AssistantMascot },
 ]
 
 const sampleTasks = [
@@ -148,6 +157,29 @@ const metrics = [
 
 function WorkspacePreview() {
   const [view, setView] = useState(0)
+  const now = new Date()
+  const dateOnly = (offset: number) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
+    return localKey(date)
+  }
+  const demoTasks = [
+    { id: "demo-1", title: "Review homepage copy", status: "in-progress", priority: "high", due_date: dateOnly(0), category: "Marketing", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 35 },
+    { id: "demo-2", title: "Finalize launch checklist", status: "todo", priority: "medium", due_date: dateOnly(0), category: "Product", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 0 },
+    { id: "demo-3", title: "Prepare customer update", status: "todo", priority: "low", due_date: dateOnly(0), category: "Operations", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 0 },
+    { id: "demo-4", title: "Review onboarding flow", status: "completed", priority: "low", due_date: dateOnly(-1), category: "Product", completed_at: new Date().toISOString(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 50 },
+    { id: "demo-5", title: "Prepare sprint notes", status: "in-progress", priority: "medium", due_date: dateOnly(2), category: "Operations", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 20 },
+    { id: "demo-6", title: "Check launch analytics", status: "todo", priority: "high", due_date: dateOnly(4), category: "Growth", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 0 },
+    { id: "demo-7", title: "Send partner brief", status: "todo", priority: "medium", due_date: dateOnly(-2), category: "Marketing", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 0 },
+    { id: "demo-8", title: "Polish settings page", status: "completed", priority: "low", due_date: dateOnly(-3), category: "Product", completed_at: new Date().toISOString(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 45 },
+  ]
+  const previewTasks = demoTasks.map(({ id, title, status }) => ({ id, title, status }))
+  const noop = () => {}
+  const sidebarProps = {
+    theme: "porcelain" as const, onThemeChange: noop,
+    activeView: view === 1 ? "kanban" : view === 2 ? "ai-assistant" : "dashboard", onViewChange: noop,
+    invitationsCount: 2, inboxCount: 3, tasks: previewTasks, onFocus: noop,
+  }
+
   return (
     <div className="mt-10 sm:mt-12">
       <div role="group" aria-label="Product preview" className="grid grid-cols-3 divide-x rounded-lg border bg-white/50">
@@ -158,206 +190,100 @@ function WorkspacePreview() {
           </button>
         ))}
       </div>
-      <div className="mt-5 overflow-hidden rounded-xl border bg-white text-left text-sm shadow-[0_10px_36px_#00000006]" aria-label={views[view].name + " example"}>
-        {view === 2 ? <AIAssistantPreview /> : (
-          <div className="flex">
-            <div className="hidden w-[19%] shrink-0 border-r bg-slate-50/70 p-4 lg:block">
-              <BrandLogo className="m-2 mb-7 w-28" />
-              {["Dashboard", "Tasks", "Inbox", "Calendar", "Kanban board"].map((label,i) => {
-                const Icon = [LayoutDashboard,CheckCircle2,Inbox,CalendarDays,Columns3][i]
-                return <div key={label} data-active={i === (view ? 4 : 0)} className="flex items-center gap-3 rounded-md p-2.5 data-[active=true]:bg-black/[.06]"><Icon size={17}/>{label}</div>
-              })}
-              <div className="mt-5 border-t px-2 pt-6 text-xs text-slate-500">Workspaces</div>
-              {["Product","Marketing","Operations"].map(label => <div key={label} className="flex items-center gap-3 p-2.5"><Layers3 size={16}/>{label}</div>)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-5 border-b px-4 py-3 sm:px-7">
-                <span className="mr-auto flex w-1/2 items-center gap-2 rounded-md border bg-slate-50 px-3 py-2 text-xs text-slate-500"><Search size={15}/>Search tasks</span>
-                <Bell size={17}/><span className="rounded-full bg-slate-100 px-3 py-2 text-xs">A</span>
+      <div className="mt-5 overflow-hidden rounded-xl border bg-white text-left shadow-[0_10px_36px_#00000006]" aria-label={views[view].name + " example"}>
+        <div className="studio flex h-[720px] max-h-[78vh] min-h-[530px] overflow-hidden bg-white">
+          <div className="hidden shrink-0 lg:block"><Sidebar {...sidebarProps}/></div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="flex h-16 shrink-0 items-center justify-between border-b px-3 sm:px-7">
+              <div className="flex min-w-0 items-center gap-2">
+                <button aria-label="Open navigation" className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground lg:hidden"><Menu size={18}/></button>
+                <span className="flex h-9 min-w-0 items-center gap-2 rounded-md border bg-card px-3 text-sm text-muted-foreground sm:w-[38vw] sm:max-w-lg">
+                  <Search size={14}/><span className="truncate">Search tasks and commands...</span>
+                </span>
               </div>
-              <div className="p-4 sm:p-7">
-                <div className="mb-6 flex items-center justify-between">
-                  <div><p className="font-display text-lg font-semibold tracking-tight sm:text-2xl">{view ? "Kanban board" : "Good morning, Alex."}</p>
-                  <p className="mt-1 hidden text-slate-500 sm:block">Here&rsquo;s what&rsquo;s happening in your workspace today.</p></div>
-                  <span className="flex items-center gap-1 rounded-md bg-slate-900 px-3 py-2 text-xs text-white"><Plus size={15}/>Add task</span>
+              <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+                  <button aria-label="Inbox notifications" className="relative rounded-md p-2 text-muted-foreground"><Bell size={19}/></button>
+                <div className="flex items-center gap-2 border-l pl-3 text-xs sm:pl-4">
+                  <Person name="Alex Morgan" small/><span className="hidden sm:inline">Alex Morgan</span><ChevronDown size={13}/>
                 </div>
-                {view ? (
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {["To do","In progress","Completed"].map((label,i) => (
-                      <div className="rounded-lg bg-slate-50 p-3" key={label}>
-                        {label}
-                        {sampleTasks.filter((_,j)=>j%3===i).map(([title,tag,date,color])=>
-                          <div key={title} className="mt-3 rounded-lg border bg-white p-4">
-                            <span className={color+" rounded px-2 py-1 text-xs"}>{tag}</span>
-                            <p className="my-4 font-medium">{title}</p><span className="text-xs text-slate-500">{date}</span>
-                          </div>)}
-                      </div>
-                    ))}
-                  </div>
-                ) : <>
-                  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                    {metrics.map(({label,value,trend,icon:Icon,color,line})=>(
-                      <div key={label} className="rounded-lg border p-3 sm:p-4">
-                        <div className="flex items-center gap-2 text-xs"><Icon className={color} size={17}/>{label}</div>
-                        <div className="mt-3 flex items-end justify-between">
-                          <div><strong className="font-display text-2xl">{value}</strong><p className={color+" text-xs"}>{trend}</p></div>
-                          <svg viewBox="0 0 100 40" className={color+" w-1/2"} aria-hidden="true">
-                            <path d={line+" V40 H0 Z"} fill="currentColor" opacity=".06"/>
-                            <path d={line} fill="none" stroke="currentColor" strokeWidth="2"/>
-                          </svg>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-4 grid gap-4 md:grid-cols-[2fr_1fr]">
-                    <div className="divide-y rounded-lg border">
-                      <p className="p-4 font-semibold">Recent tasks</p>
-                      {sampleTasks.map(([title,tag,date,color],i)=>(
-                        <div className="flex items-center gap-3 px-4 py-3 text-xs" key={title}>
-                          <span className="size-4 shrink-0 rounded border">{i===1 && <Check className="rounded-sm bg-black text-white" size={15}/>}</span>
-                          <span className={i===1 ? "line-through" : ""}>{title}</span>
-                          <span className={color+" ml-auto rounded px-2 py-1"}>{tag}</span>
-                          <span className="hidden w-16 text-slate-500 sm:block">{date}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="hidden rounded-lg border p-4 md:block">
-                      <p className="font-semibold">This week&rsquo;s progress</p>
-                      <div className="mx-auto my-5 grid size-36 place-items-center rounded-full bg-[conic-gradient(#38be72_72%,#eee_0)]">
-                        <div className="grid size-32 place-items-center rounded-full bg-white font-display text-3xl font-semibold">72%</div>
-                      </div>
-                      <p className="flex justify-between text-xs">Completed <span>18 of 25</span></p>
-                    </div>
-                  </div>
-                </>}
               </div>
-            </div>
+            </header>
+            <main className={view === 2 ? "min-h-0 flex-1 overflow-hidden" : "studio-page min-h-0 flex-1"}>
+              {view === 0 ? (
+                  <div className="relative">
+                    <Dashboard tasks={demoTasks} name="Alex Morgan" isLoading={false}
+                      onOpen={noop} onAdd={noop} onUpdate={async () => true}/>
+                  </div>
+                ) : view === 1 ? (
+                  <KanbanBoard
+                    tasks={demoTasks}
+                    onAdd={noop}
+                    onUpdateTask={noop}
+                    user={{ id: "demo", name: "Alex Morgan" }}
+                    readOnly
+                  />
+                ) : <AIAssistantPreviewAccurate />}
+            </main>
           </div>
-        )}
+        </div>
       </div>
     </div>
   )
 }
 
-function AIAssistantPreview() {
-  const [step, setStep] = useState(0)
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setStep(5)
-      return
-    }
-    const delays = [800, 1200, 1400, 1400, 1200, 3500]
-    const timer = setTimeout(() => setStep((step + 1) % delays.length), delays[step])
-    return () => clearTimeout(timer)
-  }, [step])
-
-  const tasks = [
-    { label: "Design system & component library", priority: "High", time: "3 days" },
-    { label: "User research & stakeholder interviews", priority: "High", time: "2 days" },
-    { label: "Wireframes & low-fi prototyping", priority: "Medium", time: "4 days" },
-    { label: "Visual design & handoff to dev", priority: "Medium", time: "5 days" },
+function AIAssistantPreviewAccurate() {
+  const suggestions = [
+    "Analyse my task completion patterns",
+    "Suggest an optimal work schedule",
+    "Help me prioritise my tasks",
+    "Create a project timeline",
   ]
 
   return (
-    <div className="flex h-[470px] bg-white sm:h-[440px]">
-      <style>{`
-        @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes typingBounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
-        .fade-up { animation: fadeUp 0.4s ease-out forwards; }
-        .typing-dot { animation: typingBounce 1.2s infinite; }
-      `}</style>
-
-      {/* Sidebar */}
-      <div className="hidden w-[180px] shrink-0 border-r sm:flex flex-col p-3 gap-2">
-        <div className="flex w-full items-center justify-center gap-1.5 rounded-md bg-blue-600 py-1.5 text-sm font-medium text-white">
-          <span className="text-base leading-none">+</span> New Chat
+    <div className="studio flex h-full min-h-0 bg-card">
+      <aside className="hidden w-64 shrink-0 flex-col overflow-hidden border-r bg-card lg:flex">
+        <div className="shrink-0 border-b border-slate-100 p-3">
+          <Button className="h-9 w-full gap-2 bg-foreground text-sm text-white hover:bg-foreground/85">
+            <Plus className="h-4 w-4" />New Chat
+          </Button>
         </div>
-        <p className="px-1 pt-1 text-[9px] uppercase tracking-wider text-slate-600">Recent</p>
-        {["Website Redesign", "Prioritize my tasks", "Plan sprint goals", "Weekly wrap-up"].map((item, i) => (
-          <div key={item} className={`rounded-md px-2 py-1.5 text-xs leading-tight truncate ${
-            i === 0 ? "bg-slate-200 text-slate-900" : "text-slate-600"
-          }`}>
-            {item}
+        <div className="flex flex-1 items-center justify-center p-2 text-xs text-slate-400">No past sessions yet</div>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col bg-card">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-4 sm:px-7">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button size="icon" variant="ghost" aria-label="Toggle history" title="Conversation history"><History size={18}/></Button>
+            <h2 className="truncate text-lg">AI Assistant</h2>
           </div>
-        ))}
-      </div>
-
-      {/* Chat area */}
-      <div className="flex flex-1 flex-col min-w-0">
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500/20">
-              <Sparkles className="h-3 w-3 text-orange-600" />
-            </div>
-            <span className="text-xs font-medium text-slate-900">AI Assistant</span>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <button type="button" className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-emerald-900/10 bg-[#f1f8f4] px-3 text-xs font-medium text-emerald-900">
+              <Coins size={15} aria-hidden="true"/><span>8 credits</span>
+            </button>
+            <Button variant="outline" size="sm" aria-label="New chat" className="gap-1 px-2 sm:px-3"><Plus size={15}/><span className="hidden sm:inline">New chat</span></Button>
           </div>
-          <span className="flex items-center gap-1.5 text-xs text-emerald-700 font-medium">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" style={{ animation: 'pulse 2s infinite' }} />
-            AI Ready
-          </span>
+        </header>
+        <div className="flex-1 overflow-y-auto px-4 sm:px-7">
+          <div className="mx-auto max-w-3xl space-y-6 py-6">
+            <div className="pt-3 text-center sm:pt-[3vh]">
+              <StudioArt scene="assistant"/>
+              <h1 className="mt-4">How can I help, Alex?</h1>
+              <p className="mt-2 text-sm text-muted-foreground">6 open tasks · 2 completed</p>
+            </div>
+            <div className="mt-4 space-y-2">
+              <p className="sr-only">Quick prompts</p>
+              <div className="mx-auto grid max-w-xl gap-2 sm:grid-cols-2">
+                {suggestions.map(prompt => <div key={prompt} className="rounded-lg border px-4 py-3 text-left text-sm leading-5">{prompt}</div>)}
+              </div>
+            </div>
+          </div>
         </div>
-
-        {/* Messages */}
-        <div className="flex flex-1 flex-col gap-3 overflow-hidden px-4 py-3">
-
-          {/* User bubble */}
-          {step >= 1 && (
-            <div className="flex justify-end fade-up">
-              <div className="max-w-[76%] rounded-2xl rounded-tr-sm bg-blue-600 px-3.5 py-2 text-sm leading-relaxed text-white">
-                Break down my &ldquo;Website Redesign&rdquo; project into tasks
-              </div>
-            </div>
-          )}
-
-          {/* Typing indicator */}
-          {step === 1 && (
-            <div className="flex items-end gap-2 fade-up">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-500/20">
-                <Sparkles className="h-3 w-3 text-orange-600" />
-              </div>
-              <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-slate-50 px-3.5 py-2.5">
-                {[0, 1, 2].map(i => (
-                  <span key={i} className="typing-dot h-1.5 w-1.5 rounded-full bg-slate-500 block" style={{ animationDelay: `${i * 0.2}s` }} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* AI response */}
-          {step >= 2 && (
-            <div className="flex items-start gap-2 fade-up">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-500/20 mt-0.5">
-                <Sparkles className="h-3 w-3 text-orange-600" />
-              </div>
-              <div className="flex-1 min-w-0 rounded-2xl rounded-tl-sm bg-slate-50 px-3.5 py-2.5">
-                <p className="text-sm leading-relaxed text-slate-700 mb-2.5">
-                  I&rsquo;ve broken down your project into{" "}
-                  <span className="font-semibold text-orange-600">4 tasks</span>{" "}
-                  with time estimates and priority levels:
-                </p>
-                <div className="space-y-1.5">
-                  {tasks.slice(0, step >= 3 ? (step >= 4 ? (step >= 5 ? 4 : 3) : 2) : 1).map((task) => (
-                    <div key={task.label} className="flex items-center gap-2 rounded-lg bg-slate-100 px-2.5 py-2 fade-up">
-                      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${task.priority === "High" ? "bg-red-400" : "bg-amber-400"}`} />
-                      <span className="flex-1 text-xs text-slate-900 truncate">{task.label}</span>
-                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] text-slate-500">{task.time}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Input bar */}
-        <div className="shrink-0 border-t border-slate-200 px-3 py-2.5">
-          <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-3.5 py-2">
-            <span className="flex-1 text-sm text-slate-600">Ask me anything, Mark...</span>
-            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-blue-600">
-              <SendHorizontal className="h-3 w-3 text-white" />
-            </div>
+        <div className="mx-auto w-full max-w-3xl px-4 pb-5 pt-2">
+          <div className="flex items-center gap-2 rounded-xl border bg-card p-2">
+            <Button variant="outline" size="icon" aria-label="Attach file" title="Attach file (PDF, DOCX, TXT)" className="h-10 w-10 shrink-0 border-slate-200 hover:bg-slate-50">
+              <Paperclip className="h-4 w-4 text-slate-500"/>
+            </Button>
+            <input aria-label="Message to AI Assistant" placeholder="Ask me anything, Alex…" className="h-10 min-w-0 flex-1 border-0 bg-transparent text-sm shadow-none outline-none placeholder:text-muted-foreground"/>
+            <Button aria-label="Send message" disabled className="h-10 w-10 shrink-0 bg-foreground hover:bg-foreground/85"><SendHorizontal className="h-4 w-4"/></Button>
           </div>
         </div>
       </div>
@@ -450,7 +376,7 @@ export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
               <h2 className="text-4xl leading-[1.05] sm:text-5xl">Turn a goal into a task list.</h2>
               <p className="mt-5 leading-6 text-slate-500">Describe your project to the AI assistant. Break down the work, estimate time, and decide what to do first.</p>
             </div>
-            <div className="overflow-hidden rounded-xl border shadow-sm"><AIAssistantPreview /></div>
+            <div className="overflow-hidden rounded-xl border shadow-sm"><AIAssistantPreviewAccurate /></div>
           </div>
         </section>
 

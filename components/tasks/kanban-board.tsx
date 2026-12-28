@@ -30,6 +30,7 @@ interface KanbanBoardProps {
   onUpdateTask: (taskId: string, updates: any) => void
   onStartFocus?: (task: any) => void
   user?: any
+  readOnly?: boolean
 }
 
 const columns = [
@@ -38,7 +39,7 @@ const columns = [
   { id: "completed", title: "Done", icon: CircleCheck, color: "text-emerald-600" },
 ]
 
-export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user, onAdd }: KanbanBoardProps) {
+export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user, onAdd, readOnly = false }: KanbanBoardProps) {
   const [viewingTask, setViewingTask] = useState<Task | null>(null)
   const [query, setQuery] = useState("")
   const [priority, setPriority] = useState("all")
@@ -53,6 +54,7 @@ export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user, onAdd }: 
   const onDrop = (e: React.DragEvent, status: string) => {
     e.preventDefault()
     setTarget("")
+    if (readOnly) return
     const id = e.dataTransfer.getData("text/plain")
     if (tasks.some(t => t.id === id && t.status !== status)) move(id, status)
   }
@@ -65,7 +67,7 @@ export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user, onAdd }: 
             <h1>Board</h1>
             <p className="mt-1 text-sm text-muted-foreground">{filtered.length === tasks.length ? tasks.length : filtered.length + " of " + tasks.length} {tasks.length === 1 ? "task" : "tasks"}</p>
           </div>
-          <Button onClick={onAdd} className="gap-2 bg-foreground text-background hover:bg-foreground/85"><Plus size={16}/>Add task</Button>
+          <Button onClick={onAdd} disabled={readOnly} className="gap-2 bg-foreground text-background hover:bg-foreground/85"><Plus size={16}/>Add task</Button>
         </header>
         <div className="my-6 flex flex-wrap items-center gap-3 border-y py-3">
           <label className="flex min-w-0 flex-1 items-center gap-2 text-muted-foreground">
@@ -83,15 +85,15 @@ export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user, onAdd }: 
             const items = filtered.filter(t => t.status === col.id)
             return (
               <section key={col.id} aria-label={col.title}
-                onDragOver={e => { e.preventDefault(); setTarget(col.id) }}
-                onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setTarget("") }}
+                onDragOver={e => { if (!readOnly) { e.preventDefault(); setTarget(col.id) } }}
+                onDragLeave={e => { if (!readOnly && (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))) setTarget("") }}
                 onDrop={e => onDrop(e,col.id)}
                 className={target === col.id ? "studio-lane receiving" : "studio-lane"}>
                 <header className="flex items-center gap-2 px-2 pb-4 pt-2">
                   <col.icon size={17} className={col.color}/>
                   <h2 className="text-base">{col.title}</h2>
                   <span className="rounded-md bg-foreground/5 px-2 py-0.5 text-xs tabular-nums">{items.length}</span>
-                  {col.id === "todo" && <button aria-label="Add to do" className="ml-auto rounded p-1 hover:bg-foreground/10" onClick={onAdd}><Plus size={16}/></button>}
+                  {col.id === "todo" && <button aria-label="Add to do" disabled={readOnly} className="ml-auto rounded p-1 hover:bg-foreground/10 disabled:cursor-default" onClick={onAdd}><Plus size={16}/></button>}
                 </header>
                 {items.map(task => {
                   const key = dayKey(task.due_date)
@@ -100,13 +102,13 @@ export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user, onAdd }: 
                   const steps = task.subtasks || []
                   const done = steps.filter(s => s.completed).length
                   return (
-                    <article key={task.id} draggable onDragEnd={() => setTarget("")}
-                      onDragStart={e => e.dataTransfer.setData("text/plain",task.id)}
+                    <article key={task.id} draggable={!readOnly} onDragEnd={() => setTarget("")}
+                      onDragStart={e => { if (!readOnly) e.dataTransfer.setData("text/plain",task.id) }}
                       className="studio-ticket">
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <TaskPriority value={task.priority}/>
                         <span className="truncate">{task.category}</span>
-                        <DropdownMenu>
+                        {!readOnly && <DropdownMenu>
                           <DropdownMenuTrigger asChild onClick={e => e.stopPropagation()}>
                             <Button aria-label="Task actions" variant="ghost" size="icon" className="relative z-10 ml-auto h-6 w-6 shrink-0 text-muted-foreground hover:text-slate-600">
                               <MoreHorizontal className="h-3.5 w-3.5" />
@@ -125,15 +127,15 @@ export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user, onAdd }: 
                             <DropdownMenuItem onClick={() => move(task.id, "in-progress")}>Move → In Progress</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => move(task.id, "completed")}>Move → Done</DropdownMenuItem>
                           </DropdownMenuContent>
-                        </DropdownMenu>
+                        </DropdownMenu>}
                       </div>
 
 
                       <h3 className="mt-3 text-[15px] lg:text-[14px] font-semibold leading-snug tracking-tight">
-                        <button className="text-left [overflow-wrap:anywhere] after:absolute after:inset-0" onClick={() => setViewingTask(task)}>
+                        {readOnly ? <span className="[overflow-wrap:anywhere]">{task.title}</span> : <button className="text-left [overflow-wrap:anywhere] after:absolute after:inset-0" onClick={() => setViewingTask(task)}>
                           {task.blocked_by_id && tasks.some(t => t.id === task.blocked_by_id && t.status !== "completed") && <Lock className="mr-1 inline size-4" aria-label="Blocked"/>}
                           {task.title}
-                        </button>
+                        </button>}
                       </h3>
                       {task.description && <p className="mt-1 line-clamp-2 break-words text-[13px] leading-5 text-muted-foreground">{task.description}</p>}
                       {!!steps.length && <div className="mt-4 flex items-center gap-2 text-xs">
