@@ -6,9 +6,9 @@ import { useState, useRef, useEffect, useCallback } from "react"
 import { StudioArt } from "../core/studio-art"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { CreditBalance, useCredits } from "./credit-balance"
 import {
-  SendHorizontal, Sparkles, Loader2, Info, Plus, X, ArrowUpRight, Clock3, Coins,
+  SendHorizontal, Sparkles, Loader2, Info, Plus, X, ArrowUpRight, Clock3,
   Trash2, History, Paperclip, FileText, MessageSquare
 } from "lucide-react"
 import supabase from "@/utils/supabase"
@@ -97,42 +97,6 @@ function AIOnboardingScreen({ onComplete }: { onComplete: () => void }) {
   </div>
 }
 
-type AssistantQuota = { limit: number; remaining: number; resetAt: string | null }
-
-function CreditBalance({ quota }: { quota: AssistantQuota | null }) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button type="button" className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-emerald-900/10 bg-[#f1f8f4] px-3 text-xs font-medium text-emerald-900 hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-emerald-700">
-          <Coins size={15} aria-hidden="true"/>
-          <span aria-live="polite" className="tabular-nums">
-            {quota ? quota.remaining + (quota.remaining === 1 ? " credit" : " credits") : "Credits"}
-          </span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-72 max-w-[90vw] space-y-3 rounded-xl p-4 text-sm">
-        <div className="flex items-center justify-between">
-          <strong className="font-semibold">Assistant credits</strong>
-          {quota?.limit && <span className="tabular-nums text-muted-foreground">{quota.remaining} of {quota.limit}</span>}
-        </div>
-        {quota?.limit && <div className="flex gap-1" aria-hidden="true">
-          {Array.from({length: quota.limit}, (_, i) => (
-            <span key={i} className={"h-1.5 flex-1 rounded-full " + (i < quota.remaining ? "bg-emerald-600" : "bg-muted")}/>
-          ))}
-        </div>}
-        <p className="text-xs leading-5 text-muted-foreground">
-          Each reply uses 1 credit. Smart Suggestions uses none.
-        </p>
-        <div className="flex items-center gap-2 border-t pt-3 text-xs">
-          <Clock3 size={14} aria-hidden="true"/>
-          {quota?.resetAt ? <time dateTime={quota.resetAt}>Refills {new Date(quota.resetAt).toLocaleString(undefined, {
-            month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-          })}</time> : quota ? "Refills 24 hours after your first reply." : "Balance currently unavailable."}
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
-}
 
 function resetCountdown(resetAt: string, now: number) {
   const ms = Date.parse(resetAt) - now
@@ -213,34 +177,7 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
   const [sessionsLoading, setSessionsLoading] = useState(true)
   const [creatingTaskId, setCreatingTaskId] = useState<string | null>(null)
 
-  const [quota, setQuota] = useState<AssistantQuota | null>(null)
-  const exhausted = quota?.remaining === 0
-  const refreshQuota = useCallback(async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) return
-      const response = await fetch("/api/ai-chat", {
-        headers: { Authorization: "Bearer " + session.access_token }, cache: "no-store",
-      })
-      if (response.ok) setQuota((await response.json()).quota)
-      else setQuota(null)
-    } catch {
-      setQuota(null)
-    }
-  }, [])
-
-  useEffect(() => {
-    void refreshQuota()
-    window.addEventListener("focus", refreshQuota)
-    return () => window.removeEventListener("focus", refreshQuota)
-  }, [refreshQuota, user?.id])
-
-  useEffect(() => {
-    if (!quota?.resetAt) return
-    const delay = Math.max(1000, Date.parse(quota.resetAt) - Date.now() + 500)
-    const timer = window.setTimeout(refreshQuota, delay)
-    return () => window.clearTimeout(timer)
-  }, [quota, refreshQuota])
+  const { quota, setQuota, exhausted, refreshQuota } = useCredits("assistant", user?.id)
 
   // Syncs session ID to parent so it survives navigation
   const updateActiveSessionId = (id: string | null) => {
@@ -571,7 +508,7 @@ export function AIAssistant({ tasks = [], user, onTaskCreated, persistedSessionI
             <h2 className="truncate text-lg">{sessions.find(s=>s.id===activeSessionId)?.title || "AI Assistant"}</h2>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <CreditBalance quota={quota}/>
+            <CreditBalance quota={quota} feature="assistant"/>
             <Button variant="outline" size="sm" aria-label="New chat" onClick={handleNewChat} className="gap-1 px-2 sm:px-3">
               <Plus size={15}/><span className="hidden sm:inline">New chat</span>
             </Button>

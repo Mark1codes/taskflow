@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check, Mail, Monitor, Smartphone } from "lucide-react"
+import { Check, Mail, Monitor, Moon, Smartphone, Sun } from "lucide-react"
+import styles from "./theme-switch.module.css"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -84,7 +85,22 @@ export function Settings({user, sidebarTheme, onSidebarThemeChange}:SettingsProp
       {saved && <div role="status" className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-lg bg-foreground px-4 py-3 text-sm text-background shadow-md">{saved}</div>}
       <Section title="Appearance" description="Sidebar and accent changes apply immediately.">
         <fieldset>
-          <legend className="mb-3 text-sm font-medium">Sidebar theme</legend>
+          <legend className="sr-only">Sidebar theme</legend>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <span aria-hidden="true" className="text-sm font-medium">Sidebar theme</span>
+            <div className={styles.themeSwitch} data-theme={sidebarTheme}>
+              {(["porcelain", "graphite"] as const).map(option => {
+                const Icon = option === "porcelain" ? Sun : Moon
+                const label = option === "porcelain" ? "Porcelain light sidebar" : "Graphite dark sidebar"
+                return (
+                  <button key={option} type="button" aria-label={label} title={label}
+                    aria-pressed={sidebarTheme === option} onClick={() => onSidebarThemeChange(option)}>
+                    <Icon size={15} aria-hidden="true"/>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             {(["porcelain","graphite"] as const).map(theme=>
               <button key={theme} aria-pressed={sidebarTheme===theme} onClick={()=>onSidebarThemeChange(theme)} className="min-w-0 text-left">

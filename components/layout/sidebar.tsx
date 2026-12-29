@@ -4,7 +4,7 @@ import { AssistantMascot } from "@/components/ai/assistant-mascot"
 import { useState } from "react"
 import {
   House, Plus, CheckSquare, Calendar, Kanban, Activity, Settings, Sparkles,
-  ChevronLeft, ChevronRight, Mail, UserPlus, Users, Play, Timer, ArrowLeft, Sun, Moon,
+  ChevronLeft, ChevronRight, Mail, UserPlus, Users, Play, Timer, ArrowLeft,
 } from "lucide-react"
 import { BrandLogo } from "@/components/layout/brand-logo"
 import { Command, CommandInput, CommandList, CommandItem, CommandEmpty } from "@/components/ui/command"
@@ -15,7 +15,6 @@ export type SidebarTheme = "porcelain" | "graphite"
 
 interface SidebarProps {
   theme: SidebarTheme
-  onThemeChange: (theme: SidebarTheme) => void
   activeView: string
   onViewChange: (view: string) => void
   invitationsCount: number
@@ -51,7 +50,7 @@ const aiNav = [
   { id: "smart-suggestions",label: "Smart Suggestions", icon: Sparkles },
 ]
 
-export function Sidebar({ theme, onThemeChange, activeView, onViewChange, invitationsCount, inboxCount, tasks, onFocus, mobile }: SidebarProps) {
+export function Sidebar({ theme, activeView, onViewChange, invitationsCount, inboxCount, tasks, onFocus, mobile }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const compact = collapsed && !choosing
@@ -138,18 +137,6 @@ export function Sidebar({ theme, onThemeChange, activeView, onViewChange, invita
           </div>
           <div className={styles.settings}>
             {settingsNav.map(renderLink)}
-            <div role="group" aria-label="Sidebar theme" className={styles.themeSwitch}>
-              {(["porcelain", "graphite"] as const).map(option => {
-                const Icon = option === "porcelain" ? Sun : Moon
-                const label = option === "porcelain" ? "Porcelain light sidebar" : "Graphite dark sidebar"
-                return (
-                  <button key={option} type="button" aria-label={label} title={label}
-                    aria-pressed={theme === option} onClick={() => onThemeChange(option)}>
-                    <Icon size={15} aria-hidden="true"/>
-                  </button>
-                )
-              })}
-            </div>
           </div>
         </nav>
       )}

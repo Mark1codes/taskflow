@@ -28,6 +28,7 @@ import { AIAssistant } from "@/components/ai/ai-assistant"
 import { AIWorkPlanner } from "@/components/ai/ai-work-planner"
 import { ThemeProvider } from "@/components/layout/theme-provider"
 import { FocusMode } from "@/components/core/focus-mode"
+import { readFocus } from "./focus-session"
 import { ActivityFeed } from "@/components/core/activity-feed"
 import { Inbox } from "@/components/tasks/inbox"
 import { InvitationsPage } from "@/components/tasks/invitations-page"
@@ -95,7 +96,18 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
   const [tasks, setTasks] = useState<Task[]>([])
   const [currentUser, setCurrentUser] = useState<User | null>(initialUser)
   const [isLoading, setIsLoading] = useState(Boolean(initialUser))
-  const [focusedTask, setFocusedTask] = useState<Task | null>(null)
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const [mini, setMini] = useState(false)
+  const focusedTask = tasks.find(task => task.id === focusId)
+  useEffect(() => {
+    if (initialUser?.id) setFocusId(readFocus(initialUser.id).taskId)
+  }, [initialUser?.id])
+
+  function startFocus(task: Pick<Task, "id">) {
+    // Reopen a minimized session instead of overwriting unsaved minutes.
+    setFocusId(focusedTask?.id ?? task.id)
+    setMini(false)
+  }
   const [aiSessionId, setAiSessionId] = useState<string | null>(null)
   const [pendingInvitations, setPendingInvitations] = useState<Task[]>([])
   const [openTaskId, setOpenTaskId] = useState<string | null>(null)
@@ -494,13 +506,13 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
       case "add-task":
         return <AddTask tasks={tasks} onAddTask={addTask} onBack={() => setActiveView("tasks")} user={currentUser} />
       case "tasks":
-        return <TaskList onAdd={() => handleViewChange("add-task")} onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={setFocusedTask} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
+        return <TaskList onAdd={() => handleViewChange("add-task")} onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={startFocus} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
       case "shared-tasks":
-        return <SharedTasks onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={setFocusedTask} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
+        return <SharedTasks onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={startFocus} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
       case "calendar":
         return <Calendar tasks={getCalendarTasks()} onUpdateTask={updateTask} />
       case "kanban":
-        return <KanbanBoard onAdd={() => handleViewChange("add-task")} tasks={tasks} onUpdateTask={updateTask} onStartFocus={setFocusedTask} user={currentUser} />
+        return <KanbanBoard onAdd={() => handleViewChange("add-task")} tasks={tasks} onUpdateTask={updateTask} onStartFocus={startFocus} user={currentUser} />
       case "activity":
         return <ActivityFeed user={currentUser} />
       case "invitations":
@@ -556,7 +568,6 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
 
   const sidebarProps = {
     theme: sidebarTheme,
-    onThemeChange: changeSidebarTheme,
     activeView,
     onViewChange: handleViewChange,
     invitationsCount: pendingInvitations.length,
@@ -566,7 +577,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
       const task = tasks.find(t => t.id === id)
       if (task) {
         setIsMobileSidebarOpen(false)
-        setFocusedTask(task)
+        startFocus(task)
       }
     },
   }
@@ -659,21 +670,13 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
     </div>
     
     {focusedTask && (
-      <FocusMode 
-        task={focusedTask} 
-        onClose={(minutesSpent: number) => {
-          if (minutesSpent > 0) {
-            updateTask(focusedTask.id, { time_spent_minutes: (focusedTask.time_spent_minutes || 0) + minutesSpent })
-          }
-          setFocusedTask(null)
-        }} 
-        onComplete={(minutesSpent: number) => {
-          updateTask(focusedTask.id, { 
-            status: 'completed',
-            time_spent_minutes: (focusedTask.time_spent_minutes || 0) + minutesSpent 
-          })
-          setFocusedTask(null)
-        }} 
+      <FocusMode key={currentUser.id + ":" + focusedTask.id} userId={currentUser.id}
+        task={focusedTask} mini={mini} onMinimize={setMini}
+        onSave={(minutes, complete) => updateTask(focusedTask.id, {
+          ...(minutes > 0 && { time_spent_minutes: (focusedTask.time_spent_minutes || 0) + minutes }),
+          ...(complete && { status: "completed" }),
+        })}
+        onClose={() => setFocusId(null)}
       />
     )}
 

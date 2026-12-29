@@ -1,0 +1,46 @@
+.themeSwitch {
+  --sidebar-switch: #343437;
+  --sidebar-thumb: #151517;
+  --sidebar-text: #fafafa;
+  --sidebar-muted: #d5d5d9;
+}
+.themeSwitch[data-theme="porcelain"] {
+  --sidebar-switch: #ebebed;
+  --sidebar-thumb: #fff;
+  --sidebar-text: #171717;
+  --sidebar-muted: #a3a3a3;
+}
+.themeSwitch button:focus-visible { outline: 2px solid #218353; outline-offset: -2px }
+.themeSwitch {
+  display: flex;
+  border-radius: 20px;
+  padding: 3px;
+  background: var(--sidebar-switch);
+}
+.themeSwitch button {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 30px;
+  height: 26px;
+  cursor: pointer;
+  border-radius: 16px;
+  color: var(--sidebar-muted);
+}
+/* Extend each hit area into the track padding without overlapping its neighbor. */
+.themeSwitch button::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+.themeSwitch button:first-child::after { right: 0 }
+.themeSwitch button:last-child::after { left: 0 }
+.themeSwitch button:hover { color: var(--sidebar-text) }
+.themeSwitch button[aria-pressed="true"] {
+  color: var(--sidebar-text);
+  background: var(--sidebar-thumb);
+  box-shadow: 0 1px 3px #0002;
+}
+@media (max-width: 1023px) {
+  .themeSwitch button { width: 34px; height: 32px }
+}

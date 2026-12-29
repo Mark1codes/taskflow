@@ -38,6 +38,15 @@ export default function Home() {
       "reset-password": "Reset Password — TaskFlow",
     }
     document.title = titles[authState] ?? "TaskFlow"
+
+    // The return link from Terms and Privacy should open sign-up only once.
+    if (authState !== "initializing") {
+      const url = new URL(window.location.href)
+      if (url.searchParams.get("action") === "signup") {
+        url.searchParams.delete("action")
+        window.history.replaceState(window.history.state, "", url)
+      }
+    }
   }, [authState])
 
   useEffect(() => {
@@ -65,6 +74,9 @@ export default function Home() {
     })
 
     const checkSession = async () => {
+      const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined
+      const requestedSignup = navigation?.type !== "reload" &&
+        new URLSearchParams(window.location.search).get("action") === "signup"
       try {
         const { data: { session } } = await supabase.auth.getSession()
         
@@ -99,7 +111,7 @@ export default function Home() {
           }
           window.history.replaceState({}, document.title, '/')
           setAuthState("landing")
-        } else if (window.location.search.includes("action=signup")) {
+        } else if (requestedSignup) {
           setAuthState("signup")
         } else {
           // No active session — show landing page
@@ -107,11 +119,7 @@ export default function Home() {
         }
       } catch (error) {
         console.error("Session check error:", error)
-        if (window.location.search.includes("action=signup")) {
-          setAuthState("signup")
-        } else {
-          setAuthState("landing")
-        }
+        setAuthState(isRecovering ? "reset-password" : "landing")
       }
     }
 

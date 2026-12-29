@@ -13,8 +13,6 @@
   --sidebar-button-hover: #e6e6e6;
   --sidebar-card: #232325;
   --sidebar-play: #434346;
-  --sidebar-switch: #343437;
-  --sidebar-thumb: #151517;
   --divider: 1px solid rgb(255 255 255 / 15%);
   width: 15rem;
   height: 100%;
@@ -40,8 +38,6 @@
   --sidebar-button-hover: #303033;
   --sidebar-card: #fff;
   --sidebar-play: #161618;
-  --sidebar-switch: #ebebed;
-  --sidebar-thumb: #fff;
   --divider: 1px solid #eaeaea;
   border-right: var(--divider);
 }
@@ -178,35 +174,4 @@
 .sidebar .choice[data-selected="true"] {
   background: var(--sidebar-selected);
   color: var(--sidebar-text);
-}
-.settings {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-}
-.settings .dot { flex-shrink: 0; margin-right: 0 }
-.themeSwitch {
-  display: flex;
-  border-radius: 20px;
-  padding: 3px;
-  background: var(--sidebar-switch);
-}
-.themeSwitch button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 26px;
-  border-radius: 16px;
-  color: var(--sidebar-muted);
-}
-.themeSwitch button:hover { color: var(--sidebar-text) }
-.themeSwitch button[aria-pressed="true"] {
-  color: var(--sidebar-text);
-  background: var(--sidebar-thumb);
-  box-shadow: 0 1px 3px #0002;
-}
-.sidebar[data-compact="true"] .settings { grid-template-columns: 1fr }
-.sidebar[data-compact="true"] .themeSwitch { flex-direction: column; justify-self: center }
-@media (max-width: 1023px) {
-  .themeSwitch button { width: 34px; height: 32px }
 }

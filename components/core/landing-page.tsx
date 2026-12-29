@@ -1,5 +1,6 @@
 "use client"
 import Link from "next/link"
+import { LandingMenus, MobileMenus, DetailView, sections } from "./landing-navigation"
 import { LaunchStory } from "./launch-story"
 import { Dashboard } from "./dashboard"
 import { KanbanBoard } from "@/components/tasks/kanban-board"
@@ -14,15 +15,9 @@ import {
   ArrowDown,
   ArrowRight,
   Bell, CalendarDays, Kanban, Flag,
-  Check,
   CheckCircle2,
   ChevronDown,
   CircleDot,
-  Command,
-  ArrowLeft,
-  BarChart3,
-  BookOpen,
-  CheckCheck,
   Inbox,
   LayoutDashboard,
   ListTodo,
@@ -30,33 +25,88 @@ import {
   Plus,
   Search,
   Layers3,
-  MessageSquare,
   History,
   Coins,
   Paperclip,
-  Settings2,
   Sparkles,
   Users,
   Zap,
   SendHorizontal,
 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
-// Lightweight scroll-reveal hook using IntersectionObserver
-function useReveal(threshold = 0.12) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const observer = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) { setVisible(true); observer.disconnect() } },
-      { threshold }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-  return { ref, visible }
+function HeroMark() {
+  return (
+    <span aria-hidden="true" className="hero-mark relative mr-[.18em] inline-block size-[.8em] align-[-.025em]">
+      <svg viewBox="0 0 48 48">
+        <path d="M24 0v48M3 12l42 24M3 36l42-24" stroke="#ff601f" strokeWidth="9"/>
+      </svg>
+      <AssistantMascot size={52}/>
+      <svg viewBox="0 0 48 48">
+        <path fill="#8562ed" d="M24 0C27 16 32 21 48 24C32 27 27 32 24 48C21 32 16 27 0 24C16 21 21 16 24 0Z"/>
+      </svg>
+      <svg viewBox="0 0 48 48" fill="#191919">
+        <circle cx="24" cy="24" r="23" fill="#ffcb43"/>
+        <ellipse cx="16" cy="19" rx="2.7" ry="5"/>
+        <ellipse cx="32" cy="19" rx="2.7" ry="5"/>
+        <path d="M13 29Q24 42 35 29" fill="none" stroke="#191919" strokeWidth="3.5" strokeLinecap="round"/>
+      </svg>
+      <svg viewBox="0 0 48 48">
+        <rect x="3" y="3" width="42" height="42" rx="12" fill="#208657" transform="rotate(-8 24 24)"/>
+        <path d="m13 24 8 8 15-17" fill="none" stroke="white" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    </span>
+  )
+}
+
+function useLandingMotion(detail: string | null) {
+  const ref = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const page = ref.current
+    if (!page || !window.IntersectionObserver || !Element.prototype.animate) return
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const running = new Set<Animation>()
+    function reveal(target: Element) {
+        if (reduced.matches || target.matches(":focus-within")) return
+        const motion = target.getAttribute("data-reveal")
+        const from = motion === "panel" ? "translateY(24px) scale(.975)"
+          : motion === "dial" ? "rotate(-24deg) scale(.9)"
+          : motion === "reply" ? "translate(12px, 12px)"
+          : "translateY(16px)"
+        const animation = target.animate(
+          [{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }],
+          { duration: motion === "dial" ? 900 : 600, delay: Number(target.getAttribute("data-delay")),
+            easing: "cubic-bezier(.22, 1, .36, 1)", fill: "backwards" }
+        )
+        running.add(animation)
+        animation.onfinish = () => running.delete(animation)
+    }
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        observer.unobserve(entry.target)
+        if (entry.boundingClientRect.top >= 0) reveal(entry.target)
+      }
+    }, { rootMargin: "0px 0px 24px" })
+    page.querySelectorAll("[data-reveal]").forEach(node => {
+      const { top } = node.getBoundingClientRect()
+      if (top >= window.innerHeight) observer.observe(node)
+      else if (top >= 0) reveal(node)
+    })
+    function cancel() {
+      running.forEach(animation => animation.cancel())
+      running.clear()
+    }
+    reduced.addEventListener("change", cancel)
+    page.addEventListener("focusin", cancel)
+    return () => {
+      observer.disconnect()
+      cancel()
+      reduced.removeEventListener("change", cancel)
+      page.removeEventListener("focusin", cancel)
+    }
+  }, [detail])
+  return ref
 }
 
 interface LandingPageProps {
@@ -78,25 +128,6 @@ const tools = [
   { icon: Sparkles, title: "Work smarter with AI", description: "Generate subtasks, draft updates, and prioritize your focus instantly." },
 ]
 
-type NavDetail = { section: string; title: string; description: string; icon: typeof CheckCircle2; primary: string; secondary: string; points: string[]; workflow: string[] }
-
-const navDetails: Record<string, NavDetail> = {
-  "Task management": { section: "Product", title: "One clear place for the work that matters.", description: "Turn scattered requests into an organized operating rhythm. TaskFlow gives every project a home, every task an owner, and every deadline a next step.", icon: CheckCheck, primary: "Start organizing", secondary: "View workflow", points: ["Capture work in seconds", "Assign owners and due dates", "See progress without status meetings"], workflow: ["Capture the request", "Shape it into a task", "Move it to done"] },
-  Views: { section: "Product", title: "Choose the view that matches the work.", description: "Move from a focused task list to a calendar or Kanban board without copying data or losing context. Your team works from one source of truth.", icon: Layers3, primary: "Explore workspace views", secondary: "See the difference", points: ["List view for daily focus", "Board view for flow", "Calendar view for commitments"], workflow: ["List for clarity", "Board for momentum", "Calendar for timing"] },
-  "AI assistant": { section: "Product", title: "Make the next action obvious.", description: "TaskFlow AI turns project context into useful momentum: summarize a thread, break down a goal, or surface the task that needs attention next.", icon: Sparkles, primary: "Try the assistant", secondary: "See example prompts", points: ["Summarize project context", "Break big goals into steps", "Draft updates in your team's voice"], workflow: ["Bring the context", "Ask for a next step", "Keep moving"] },
-  "For teams": { section: "Solutions", title: "Keep priorities aligned as work changes.", description: "Give every team a shared operating picture, from weekly planning to the last mile of delivery. Less chasing. More confident decisions.", icon: Users, primary: "Build team alignment", secondary: "See team workflow", points: ["Shared priorities", "Clear ownership", "Progress everyone can trust"], workflow: ["Set the priority", "Share the context", "Ship together"] },
-  "For design": { section: "Solutions", title: "Move from a good idea to shipped work.", description: "Keep briefs, decisions, feedback, and delivery connected. TaskFlow gives creative teams room to think and a system to finish.", icon: Command, primary: "Support your design team", secondary: "Explore the process", points: ["Turn briefs into milestones", "Keep feedback attached to work", "Protect deep-work time"], workflow: ["Shape the brief", "Make the decision", "Release the work"] },
-  "For operations": { section: "Solutions", title: "Make recurring work repeatable.", description: "Build dependable operating habits with reusable workflows, visible handoffs, and a calm place to manage the details that keep the business moving.", icon: Settings2, primary: "Design your workflow", secondary: "See an operations setup", points: ["Standardize repeatable work", "Spot blockers early", "Create reliable handoffs"], workflow: ["Define the playbook", "Run the workflow", "Improve the system"] },
-  Documentation: { section: "Resources", title: "Understand the TaskFlow system.", description: "Find the practical answers you need to set up your workspace, shape your projects, and help your team build a better way of working.", icon: BookOpen, primary: "Read the documentation", secondary: "Browse the basics", points: ["Workspace setup", "Project and task fundamentals", "Team conventions"], workflow: ["Learn the model", "Set up your space", "Make it yours"] },
-  Guides: { section: "Resources", title: "Practical ways to work with more clarity.", description: "Short, useful guidance for planning projects, protecting focus, and creating a team rhythm that lasts beyond the kickoff meeting.", icon: MessageSquare, primary: "Read the guides", secondary: "Find a better habit", points: ["Plan a realistic week", "Run sharper check-ins", "Turn review into progress"], workflow: ["Choose the habit", "Try it this week", "Keep what works"] },
-  Changelog: { section: "Resources", title: "A product that keeps getting better.", description: "Follow the improvements behind TaskFlow: thoughtful refinements, new capabilities, and the small details that make daily work feel lighter.", icon: BarChart3, primary: "View product updates", secondary: "See recent improvements", points: ["New workflow capabilities", "Faster everyday actions", "Quality-of-life refinements"], workflow: ["Listen to feedback", "Make the improvement", "Put it to work"] },
-}
-
-const navItems = [
-  { label: "Product", items: [["Task management", "Plan, track, and finish work"], ["Views", "List, calendar, and Kanban workflows"], ["AI assistant", "Turn context into your next action"]] },
-  { label: "Solutions", items: [["For teams", "Keep priorities aligned"], ["For design", "Move from idea to shipped"], ["For operations", "Make recurring work repeatable"]] },
-  { label: "Resources", items: [["Documentation", "Learn the TaskFlow system"], ["Guides", "Practical ways to work better"], ["Changelog", "See what is new"]] },
-]
 
 function FeatureCarousel() {
   const [isPaused, setIsPaused] = useState(false)
@@ -129,10 +160,6 @@ function FeatureCarousel() {
   )
 }
 
-function DetailView({ detail, onBack, onSignUp }: { detail: NavDetail; onBack: () => void; onSignUp: () => void }) {
-  const Icon = detail.icon
-  return <div className="min-h-[calc(100vh-69px)] bg-slate-50"><section className="border-b border-slate-200 bg-white"><div className="mx-auto max-w-7xl px-5 pb-16 pt-10 sm:px-8 lg:pb-24 lg:pt-16"><button onClick={onBack} className="mb-14 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition-colors hover:text-slate-950"><ArrowLeft className="h-4 w-4" /> Back to TaskFlow</button><div className="grid items-end gap-12 lg:grid-cols-[0.9fr_1.1fr]"><div className="max-w-xl"><div className="flex items-center gap-3 text-sm font-medium text-blue-600"><Icon className="h-5 w-5" /> {detail.section}</div><h1 className="mt-6 text-4xl font-semibold leading-[1.04] tracking-[-0.055em] text-slate-950 sm:text-6xl">{detail.title}</h1><p className="mt-6 max-w-lg text-lg leading-8 text-slate-500">{detail.description}</p><div className="mt-9 flex flex-wrap gap-3"><Button onClick={onSignUp} className="h-11 rounded-md bg-blue-600 px-5 text-sm font-medium text-white hover:bg-blue-700">{detail.primary}<ArrowRight className="ml-2 h-4 w-4" /></Button><button onClick={() => document.getElementById("detail-workflow")?.scrollIntoView({ behavior: "smooth" })} className="inline-flex h-11 items-center gap-2 rounded-md border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 hover:border-slate-300">{detail.secondary}<ArrowDown className="h-4 w-4" /></button></div></div><div className="rounded-xl border border-slate-200 bg-neutral-900 p-5 shadow-[0_24px_60px_rgba(15,23,42,0.14)] sm:p-7"><div className="flex items-center justify-between border-b border-white/10 pb-5"><div className="flex items-center gap-2 text-sm font-medium text-white"><span className="h-2 w-2 rounded-full bg-blue-400" /> TaskFlow workspace</div><span className="text-xs text-slate-500">Live view</span></div><div className="mt-6 grid gap-3 sm:grid-cols-3">{detail.workflow.map((step, index) => <div key={step} className="rounded-lg border border-white/10 bg-white/[0.04] p-4"><p className="font-mono text-[10px] tracking-[0.18em] text-blue-400">0{index + 1}</p><p className="mt-8 text-sm font-medium leading-5 text-white">{step}</p><div className="mt-5 h-1 rounded-full bg-white/10"><div className={`h-1 rounded-full bg-blue-500 ${index === 0 ? "w-4/5" : index === 1 ? "w-3/5" : "w-2/5"}`} /></div></div>)}</div></div></div></div></section><section id="detail-workflow" className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[0.7fr_1.3fr] lg:gap-24 lg:py-24"><div><p className="font-mono text-[10px] uppercase tracking-[0.22em] text-blue-600">Built for the details</p><h2 className="mt-5 text-3xl font-semibold tracking-[-0.045em] text-slate-950">A more capable way to work, with less overhead.</h2></div><div className="grid divide-y divide-slate-200 border-y border-slate-200">{detail.points.map((point, index) => <div key={point} className="flex items-center gap-5 py-6"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600"><Check className="h-4 w-4" /></span><div><p className="text-base font-medium text-slate-950">{point}</p><p className="mt-1 text-sm text-slate-500">A clear, flexible step in the way your team gets work done.</p></div><span className="ml-auto font-mono text-xs text-slate-400">0{index + 1}</span></div>)}</div></section></div>
-}
 
 const views = [
   { name: "Workspace", icon: Layers3 },
@@ -175,13 +202,13 @@ function WorkspacePreview() {
   const previewTasks = demoTasks.map(({ id, title, status }) => ({ id, title, status }))
   const noop = () => {}
   const sidebarProps = {
-    theme: "porcelain" as const, onThemeChange: noop,
+    theme: "porcelain" as const,
     activeView: view === 1 ? "kanban" : view === 2 ? "ai-assistant" : "dashboard", onViewChange: noop,
     invitationsCount: 2, inboxCount: 3, tasks: previewTasks, onFocus: noop,
   }
 
   return (
-    <div className="mt-10 sm:mt-12">
+    <div data-reveal="panel" data-delay="180" className="mt-10 sm:mt-12">
       <div role="group" aria-label="Product preview" className="grid grid-cols-3 divide-x rounded-lg border bg-white/50">
         {views.map(({name, icon: Icon}, i) => (
           <button key={name} aria-pressed={view === i} onClick={() => setView(i)}
@@ -257,7 +284,7 @@ function AIAssistantPreviewAccurate() {
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <button type="button" className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-emerald-900/10 bg-[#f1f8f4] px-3 text-xs font-medium text-emerald-900">
-              <Coins size={15} aria-hidden="true"/><span>8 credits</span>
+              <Coins size={15} aria-hidden="true"/><span>15 credits</span>
             </button>
             <Button variant="outline" size="sm" aria-label="New chat" className="gap-1 px-2 sm:px-3"><Plus size={15}/><span className="hidden sm:inline">New chat</span></Button>
           </div>
@@ -292,14 +319,20 @@ function AIAssistantPreviewAccurate() {
 }
 
 export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
+  useLayoutEffect(() => {
+    if (window.location.hash) return
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = "manual"
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" })
+    return () => { window.history.scrollRestoration = previous }
+  }, [])
+
   const [isVisible, setIsVisible] = useState(false)
-  const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [selectedDetail, setSelectedDetail] = useState<NavDetail | null>(null)
+  const [selectedDetail, setSelectedDetail] = useState<string | null>(null)
 
   const openDetail = (title: string) => {
-    setSelectedDetail(navDetails[title])
-    setOpenMenu(null)
+    setSelectedDetail(title)
     setMobileMenuOpen(false)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
@@ -309,45 +342,34 @@ export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
     return () => clearTimeout(timer)
   }, [])
 
-  const section3 = useReveal()
-  const section4 = useReveal()
+  const landingRef = useLandingMotion(selectedDetail)
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (!(e.target as Element).closest('.desktop-nav-menu')) {
-        setOpenMenu(null)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
 
   return (
     <div className="min-h-screen overflow-clip bg-slate-50 text-[#171717]">
       <nav className="sticky top-0 z-50 bg-slate-50/95 backdrop-blur-xl">
         <div className="relative mx-auto flex h-[68px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <BrandLogo className={`w-[108px] shrink-0 sm:w-[132px] transition-all duration-500 ${isVisible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"}`} />
-          <div className="desktop-nav-menu absolute left-1/2 -translate-x-1/2 hidden items-center gap-7 text-sm text-slate-600 lg:flex">
-            {navItems.map((nav) => <div key={nav.label} className="relative"><button onClick={() => setOpenMenu(openMenu === nav.label ? null : nav.label)} className={`flex items-center gap-1 transition-colors ${openMenu === nav.label ? "text-slate-950" : "hover:text-slate-950"}`} aria-expanded={openMenu === nav.label}>{nav.label}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${openMenu === nav.label ? "rotate-180" : ""}`} /></button>{openMenu === nav.label && <div className="absolute left-1/2 top-9 w-72 -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-2 shadow-[0_16px_40px_rgba(15,23,42,0.12)]">{nav.items.map(([title, description]) => <button key={title} onClick={() => openDetail(title)} className="block w-full rounded-md px-3 py-3 text-left transition-colors hover:bg-slate-50"><p className="text-sm font-medium text-slate-900">{title}</p><p className="mt-1 text-xs leading-5 text-slate-500">{description}</p></button>)}</div>}</div>)}
-          </div>
+          <LandingMenus open={openDetail}/>
           <div className="flex items-center gap-2"><Button variant="outline" onClick={onLogin} className="hidden h-9 rounded-md border-slate-300 px-4 text-sm font-medium text-slate-900 shadow-none sm:inline-flex">Sign in</Button><Button onClick={onSignUp} className="max-[369px]:hidden h-9 rounded-md bg-blue-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-700">Create workspace</Button><button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label="Toggle navigation" aria-expanded={mobileMenuOpen} className="ml-1 rounded-md p-2 text-slate-500 lg:hidden"><Menu className="h-5 w-5" /></button></div>
         </div>
-        {mobileMenuOpen && <div className="border-t border-slate-100 bg-white px-5 py-4 lg:hidden"><div className="mx-auto max-w-7xl space-y-2">{navItems.map((nav) => <details key={nav.label} className="group"><summary className="flex cursor-pointer list-none items-center justify-between py-3 text-sm font-medium text-slate-800">{nav.label}<ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" /></summary><div className="space-y-1 pb-2 pl-3">{nav.items.map(([title, description]) => <button key={title} onClick={() => openDetail(title)} className="block w-full py-2 text-left"><p className="text-sm text-slate-700">{title}</p><p className="text-xs text-slate-400">{description}</p></button>)}</div></details>)}</div></div>}
+        {mobileMenuOpen && <MobileMenus open={openDetail}/>}
       </nav>
 
-      {selectedDetail ? <DetailView detail={selectedDetail} onBack={() => setSelectedDetail(null)} onSignUp={onSignUp} /> : <main>
+      {selectedDetail ? <DetailView name={selectedDetail} open={openDetail} onBack={() => {
+        setSelectedDetail(null)
+        window.scrollTo(0, 0)
+      }} onSignUp={onSignUp} /> : <main ref={landingRef}>
         <section className="mx-auto max-w-7xl px-5 pt-10 sm:px-8 sm:pt-12">
           <div className="sm:text-center">
-            <h1 className="text-[clamp(2rem,10.3vw,2.5rem)] leading-[1.01] sm:text-5xl lg:text-[64px] lg:leading-[.98]">
+            <h1 data-reveal="" className="text-[clamp(2rem,10.3vw,2.5rem)] leading-[1.01] sm:text-5xl lg:text-[64px] lg:leading-[.98]">
               All your tasks.<br />
-              <svg viewBox="0 0 48 48" className="mr-[.18em] inline-block size-[.8em] align-[-.025em] text-[#ff601f]" aria-hidden="true">
-                <path d="M24 0v48M3 12l42 24M3 36l42-24" stroke="currentColor" strokeWidth="9"/>
-              </svg>One clear flow.
+              <HeroMark/>One clear flow.
             </h1>
-            <p className="mx-auto mt-5 max-w-xl font-display leading-[1.4] tracking-[-.02em] text-slate-500">
+            <p data-reveal="" data-delay="70" className="mx-auto mt-5 max-w-xl font-display leading-[1.4] tracking-[-.02em] text-slate-500">
               Plan, track, and deliver work with a focused, flexible workspace.<br className="hidden sm:block" /> Tasks, projects, and AI in one beautifully simple flow.
             </p>
-            <div className="mt-6 flex gap-3 sm:justify-center">
+            <div data-reveal="" data-delay="140" className="mt-6 flex gap-3 sm:justify-center">
               <Button onClick={onSignUp} className="h-11 gap-2 px-4 sm:px-5">Create workspace <ArrowRight size={16}/></Button>
               <Button variant="outline" onClick={onLogin} className="h-11 bg-white px-5 sm:px-8">Sign in</Button>
             </div>
@@ -356,11 +378,11 @@ export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
         </section>
 
         <section id="method" className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
-          <h2 className="text-4xl sm:text-center sm:text-5xl">Make progress visible.</h2>
-          <p className="mt-4 text-slate-500 sm:text-center">Turn work into clear momentum with flexible views, built-in AI, and a workspace for your team.</p>
+          <h2 data-reveal="" className="text-4xl sm:text-center sm:text-5xl">Make progress visible.</h2>
+          <p data-reveal="" data-delay="60" className="mt-4 text-slate-500 sm:text-center">Turn work into clear momentum with flexible views, built-in AI, and a workspace for your team.</p>
           <div className="my-12 grid gap-6 sm:grid-cols-3 sm:divide-x">
-            {features.map(({icon:Icon,title,description})=>(
-              <div key={title} className="sm:px-6">
+            {features.map(({icon:Icon,title,description}, index)=>(
+              <div key={title} data-reveal="" data-delay={index * 80} className="sm:px-6">
                 <h3 className="flex items-center gap-3 text-lg"><Icon size={20}/>{title}</h3>
                 <p className="mt-3 text-sm leading-6 text-slate-600">{description}</p>
               </div>
@@ -371,20 +393,27 @@ export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
 
         <section id="ai-intelligence" className="border-y py-20">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-[1fr_1.7fr]">
-            <div>
+            <div data-reveal="">
               <Sparkles className="mb-5 text-orange-600" />
               <h2 className="text-4xl leading-[1.05] sm:text-5xl">Turn a goal into a task list.</h2>
               <p className="mt-5 leading-6 text-slate-500">Describe your project to the AI assistant. Break down the work, estimate time, and decide what to do first.</p>
             </div>
-            <div className="overflow-hidden rounded-xl border shadow-sm"><AIAssistantPreviewAccurate /></div>
+            <div data-reveal="panel" data-delay="90" className="overflow-hidden rounded-xl border shadow-sm"><AIAssistantPreviewAccurate /></div>
           </div>
         </section>
 
         <LaunchStory />
 
-        <section id="features" ref={section3.ref} className={`overflow-hidden bg-white transition-all duration-700 ${section3.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}><div className="mx-auto max-w-7xl px-5 py-24 sm:px-8 lg:py-32"><div className="mb-14 text-center"><p className="text-sm font-medium text-blue-600">Everything you need to ship work</p><h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-slate-950 sm:text-4xl">A calmer way to get things done.</h2></div><FeatureCarousel /></div></section>
+        <section id="features" className="overflow-hidden bg-white"><div className="mx-auto max-w-7xl px-5 py-24 sm:px-8 lg:py-32"><div data-reveal="" className="mb-14 text-center"><p className="text-sm font-medium text-blue-600">Everything you need to ship work</p><h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-slate-950 sm:text-4xl">A calmer way to get things done.</h2></div><div data-reveal="" data-delay="80"><FeatureCarousel /></div></div></section>
 
-        <section id="footer" ref={section4.ref} className={`border-t bg-slate-50 text-slate-950 transition-all duration-700 ${section4.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}><div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24"><div className="flex flex-col justify-between gap-10 border-b border-slate-200 pb-16 sm:flex-row sm:items-end"><div><h2 className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Ready to get started?</h2><p className="mt-4 max-w-sm text-base leading-7 text-slate-600">Create your workspace and start getting things done.</p></div><Button onClick={onSignUp} className="h-12 self-start rounded-md bg-blue-600 px-7 text-base text-white hover:bg-blue-700 sm:self-auto">Create workspace <ArrowRight className="ml-2 h-4 w-4" /></Button></div><footer className="grid gap-10 pt-12 sm:grid-cols-[1.5fr_1fr_1fr_1fr]"><div><BrandLogo className="w-[150px]"  /><p className="mt-5 max-w-xs text-sm leading-6 text-slate-500">The modern task management platform for productive teams.</p></div>{[ { heading: 'Product', links: [ { label: 'Overview', key: 'Task management' }, { label: 'Integrations', key: null }, { label: 'Changelog', key: 'Changelog' } ] }, { heading: 'Solutions', links: [ { label: 'Teams', key: 'For teams' }, { label: 'Design', key: 'For design' }, { label: 'Operations', key: 'For operations' } ] }, { heading: 'Resources', links: [ { label: 'Docs', key: 'Documentation' }, { label: 'Guides', key: 'Guides' }, { label: 'Help center', key: null } ] } ].map((section) => <div key={section.heading}><p className="text-sm font-medium text-slate-950">{section.heading}</p><div className="mt-4 flex flex-col space-y-3 text-sm text-slate-600">{section.links.map(link => <a key={link.label} href="#" onClick={(e) => { e.preventDefault(); if (link.key) openDetail(link.key); }} className="hover:text-slate-950 transition-colors text-left">{link.label}</a>)}</div></div>)}</footer><div className="mt-12 flex flex-col justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-600 sm:flex-row"><span>© 2025 TaskFlow. All rights reserved.</span><span><Link href="/privacy" className="hover:text-slate-600 transition-colors">Privacy</Link> &nbsp;&nbsp; <Link href="/terms" className="hover:text-slate-600 transition-colors">Terms</Link></span></div></div></section>
+        <section id="footer" className="border-t bg-slate-50 text-slate-950"><div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24"><div data-reveal="" className="flex flex-col justify-between gap-10 border-b border-slate-200 pb-16 sm:flex-row sm:items-end"><div><h2 className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Ready to get started?</h2><p className="mt-4 max-w-sm text-base leading-7 text-slate-600">Create your workspace and start getting things done.</p></div><Button onClick={onSignUp} className="h-12 self-start rounded-md bg-blue-600 px-7 text-base text-white hover:bg-blue-700 sm:self-auto">Create workspace <ArrowRight className="ml-2 h-4 w-4" /></Button></div><footer data-reveal="" data-delay="80" className="grid gap-10 pt-12 sm:grid-cols-[1.5fr_1fr_1fr_1fr]"><div><BrandLogo className="w-[150px]"  /><p className="mt-5 max-w-xs text-sm leading-6 text-slate-500">The modern task management platform for productive teams.</p></div>{sections.map(section => (
+          <div key={section.label}>
+            <p className="text-sm font-medium">{section.label}</p>
+            <div className="mt-4 flex flex-col items-start gap-3 text-sm text-neutral-600">
+              {section.items.map(item => <button key={item.name} onClick={() => openDetail(item.name)} className="text-left hover:text-black">{item.name}</button>)}
+            </div>
+          </div>
+        ))}</footer><div className="mt-12 flex flex-col justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-600 sm:flex-row"><span>© 2026 TaskFlow. All rights reserved.</span><span><Link href="/privacy" className="hover:text-slate-600 transition-colors">Privacy</Link> &nbsp;&nbsp; <Link href="/terms" className="hover:text-slate-600 transition-colors">Terms</Link></span></div></div></section>
       </main>}
     </div>
   )

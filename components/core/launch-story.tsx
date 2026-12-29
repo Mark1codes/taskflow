@@ -7,7 +7,7 @@ import {
   Rocket, RotateCcw, Square, Type,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
+import { Search } from "lucide-react"
 
 const frame = "mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24"
 const heading = "text-4xl leading-[1.05] tracking-[-.03em] sm:text-5xl"
@@ -26,7 +26,7 @@ function LaunchWeek() {
   return (
     <section id="launch-week" className="scroll-mt-16 bg-white">
       <div className={frame}>
-        <div className="mb-10 flex flex-col justify-between gap-5 sm:flex-row">
+        <div data-reveal="" className="mb-10 flex flex-col justify-between gap-5 sm:flex-row">
           <h2 className={heading}>Map out<br />launch week.</h2>
           <p className="max-w-sm leading-6 text-slate-600">
             Follow a type studio as it gets Forma ready for Friday. Pick a task to see who owns it and what needs to happen next.
@@ -35,7 +35,7 @@ function LaunchWeek() {
         <div className="overflow-hidden rounded-xl border">
           <div className="relative grid gap-3 p-4 md:grid-cols-5 md:gap-0 md:p-0 md:pb-7">
             {tasks.map(({ title, icon: Icon, color }, i) => (
-              <div key={title} className="flex items-center gap-3 md:block md:border-l md:border-dashed md:first:border-l-0">
+              <div data-reveal="" data-delay={i * 75} key={title} className="flex items-center gap-3 md:block md:border-l md:border-dashed md:first:border-l-0">
                 <div className="w-12 shrink-0 text-sm font-medium md:w-full md:border-b md:px-5 md:py-4">
                   {days[i]} <span className="block text-xs font-normal text-slate-500">Apr {21+i}</span>
                 </div>
@@ -63,14 +63,16 @@ function LaunchWeek() {
 function SearchDemo() {
   const [query, setQuery] = useState("")
   const [selection, setSelection] = useState<(typeof tasks)[number] | null>(null)
+  const [active, setActive] = useState(0)
+  const results = tasks.filter(task => task.title.toLowerCase().includes(query.trim().toLowerCase()))
   return (
     <section className="border-b bg-white bg-[linear-gradient(#00000006_1px,transparent_1px),linear-gradient(90deg,#00000006_1px,transparent_1px)] [background-size:42px_42px]">
       <div className={cn(frame,"text-center")}>
-        <h2 className={heading}>Jump straight to the work.</h2>
-        <p className="mx-auto mt-4 max-w-xl leading-7 text-neutral-600">
+        <h2 data-reveal="" className={heading}>Jump straight to the work.</h2>
+        <p data-reveal="" className="mx-auto mt-4 max-w-xl leading-7 text-neutral-600">
           In your workspace, press <kbd className="rounded border bg-white px-1.5 py-0.5 text-sm shadow-sm">Ctrl K</kbd> or <kbd className="rounded border bg-white px-1.5 py-0.5 text-sm shadow-sm">⌘ K</kbd> to find a task. Try searching the launch plan below.
         </p>
-        <div className="mx-auto mt-10 min-h-[288px] max-w-lg overflow-hidden rounded-xl border bg-white text-left text-sm shadow-[0_14px_40px_#00000012]">
+        <div data-reveal="panel" data-delay="80" className="mx-auto mt-10 min-h-[288px] max-w-lg overflow-hidden rounded-xl border bg-white text-left text-sm shadow-[0_14px_40px_#00000012]">
           {selection ? (
             <div className="p-6">
               <button className="flex items-center gap-2 text-neutral-600 hover:text-black" onClick={()=>setSelection(null)}><ArrowLeft size={16}/>Back to results</button>
@@ -79,17 +81,33 @@ function SearchDemo() {
               <p className="mt-6 border-t pt-4">Assigned to {selection.owner}</p>
             </div>
           ) : (
-            <Command label="Search sample launch tasks" className="bg-white">
-              <CommandInput value={query} onValueChange={setQuery} placeholder="Search tasks, e.g. Forma" className="h-14 text-base" />
-              <CommandList className="p-2">
-                <CommandEmpty>No launch tasks found.</CommandEmpty>
-                {tasks.map(task=>(
-                  <CommandItem key={task.title} value={task.title} onSelect={()=>setSelection(task)} className="group flex h-[43px] cursor-pointer gap-3 rounded-md px-3 data-[selected=true]:bg-orange-100">
-                    <task.icon size={17}/>{task.title}<CornerDownLeft size={15} className="ml-auto opacity-0 group-data-[selected=true]:opacity-100"/>
-                  </CommandItem>
+            <>
+              <label className="flex items-center gap-2 border-b px-3">
+                <Search size={16} className="text-neutral-500"/>
+                <input type="search" aria-label="Search sample launch tasks" placeholder="Search tasks, e.g. Forma"
+                  className="h-14 min-w-0 flex-1 bg-transparent text-base" value={query}
+                  onChange={event => { setQuery(event.target.value); setActive(0) }}
+                  onKeyDown={event => {
+                    if (!results.length || event.nativeEvent.isComposing) return
+                    if (event.key === "Enter") setSelection(results[active])
+                    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                      event.preventDefault()
+                      const delta = event.key === "ArrowDown" ? 1 : -1
+                      setActive((active + delta + results.length) % results.length)
+                    }
+                  }}/>
+              </label>
+              <div className="p-2">
+                {!results.length && <p role="status" className="py-6 text-center">No launch tasks found.</p>}
+                {results.map((task, index)=>(
+                  <button key={task.title} type="button" onClick={()=>setSelection(task)}
+                    onMouseMove={()=>setActive(index)} onFocus={()=>setActive(index)}
+                    className={cn("flex h-[43px] w-full items-center gap-3 rounded-md px-3 text-left", active === index && "bg-orange-100")}>
+                    <task.icon size={17}/>{task.title}{active === index && <CornerDownLeft size={15} className="ml-auto"/>}
+                  </button>
                 ))}
-              </CommandList>
-            </Command>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -116,7 +134,7 @@ function WeekReport() {
   return (
     <section>
       <div className={frame}>
-        <div className="flex flex-col gap-8 xl:flex-row-reverse xl:items-start xl:justify-between">
+        <div data-reveal="" className="flex flex-col gap-8 xl:flex-row-reverse xl:items-start xl:justify-between">
           <div className="min-w-0 xl:max-w-md">
             <h2 className={heading}>How did the week go?</h2>
             <p className={copy}>Compare new tasks with completed work. On Friday, the team finished seven tasks and added just one.</p>
@@ -138,7 +156,7 @@ function WeekReport() {
           <span className="text-neutral-500">Forma · Sample week</span>
           <p aria-live="polite">{days[day]} <span className="mx-2 text-emerald-700">{week[day].completed} completed</span> {week[day].created} new</p>
         </div>
-        <div className="relative mt-6">
+        <div data-reveal="panel" data-delay="80" className="relative mt-6">
           <svg aria-hidden viewBox="0 0 700 160" preserveAspectRatio="none" className="h-44 w-full sm:h-56">
             <defs><linearGradient id="forma-fill" x2="0" y2="1"><stop stopColor="#22c55e" stopOpacity=".18"/><stop offset="1" stopColor="#22c55e" stopOpacity="0"/></linearGradient></defs>
             {[0,40,80,120,160].map(y=><path key={y} d={"M0 "+y+"h700"} stroke="#ddd" strokeDasharray="3 4"/>)}
@@ -184,7 +202,7 @@ function Dependencies() {
   return (
     <section className="border-y bg-[radial-gradient(#0002_0.8px,transparent_0.8px)] [background-size:14px_14px]">
       <div className={cn(frame,"grid items-center gap-12 lg:grid-cols-[1.35fr_1fr] lg:gap-24")}>
-        <div className="lg:order-last">
+        <div data-reveal="" className="lg:order-last">
           <h2 className={heading}>What’s holding up the launch?</h2>
           <p className={copy}>Link a task to the one blocking it. The team can see why approval has to wait until the font passes testing.</p>
           <button onClick={() => setDone(complete ? 0 : done + 1)} className="mt-6 inline-flex items-center gap-3 rounded-md bg-neutral-900 px-4 py-3 text-sm font-medium text-white hover:bg-black">
@@ -194,7 +212,7 @@ function Dependencies() {
         </div>
         <ol aria-live="polite" className="grid gap-9">
           {stages.map(({title,icon:Icon},i) => (
-            <li key={title} className={cn("relative flex w-[88%] max-w-[320px] items-center gap-3 rounded-lg border bg-white p-4 text-sm font-medium shadow-sm sm:w-3/5 sm:text-base",
+            <li data-reveal="" data-delay={i * 75} key={title} className={cn("relative flex w-[88%] max-w-[320px] items-center gap-3 rounded-lg border bg-white p-4 text-sm font-medium shadow-sm sm:w-3/5 sm:text-base",
               i===1 && "justify-self-center", i===2 && "justify-self-end",done===i && "border-neutral-500")}>
               {i>0 && <span aria-hidden className="absolute -top-9 left-4 h-9 w-4 rounded-bl-lg border-b border-l border-dashed border-neutral-400 sm:-left-[16%] sm:top-auto sm:bottom-1/2 sm:h-16 sm:w-[16%]"/>}
               <span className="sr-only">{done>i ? "Completed" : done===i ? "Ready" : "Blocked"}</span>
@@ -213,19 +231,19 @@ function FileReview() {
   return (
     <section className="bg-white">
       <div className={cn(frame,"grid items-center gap-10 lg:grid-cols-[1fr_2fr]")}>
-        <div>
+        <div data-reveal="">
           <h2 className={cn(heading,"max-w-[9em] lg:max-w-[7em]")}>Keep feedback with the file.</h2>
           <p className={copy}>Attach the specimen to its task. When a teammate asks for a change, the original brief and the latest reply are right there.</p>
         </div>
         <div className="relative sm:flex sm:items-center">
-          <div className="rounded-xl bg-[#ff721c] p-6 pb-14 text-black sm:w-[77%] sm:p-8">
+          <div data-reveal="panel" data-delay="80" className="rounded-xl bg-[#ff721c] p-6 pb-14 text-black sm:w-[77%] sm:p-8">
             <div className="flex items-center gap-2 text-sm font-medium"><FileText size={18}/>Forma.pdf</div>
             <div className="my-6 font-serif text-[9rem] leading-[.85] tracking-[-.09em] sm:text-[12rem]">Aa</div>
             <div className="font-serif text-5xl tracking-tight">Forma</div>
           </div>
           <div className="relative -mt-10 ml-4 space-y-4 sm:absolute sm:right-0 sm:mt-0 sm:w-[49%]">
             {["Can we give the capital A a little more room next to the V?", "Adjusted the spacing on page 3. Ready for another look."].map((message,i) => (
-              <div key={message} className={cn("flex items-start gap-3 rounded-xl border bg-white p-4 text-sm shadow-[0_8px_28px_#0000000d]",i && "ml-6")}>
+              <div data-reveal="reply" data-delay={150 + i * 110} key={message} className={cn("flex items-start gap-3 rounded-xl border bg-white p-4 text-sm shadow-[0_8px_28px_#0000000d]",i && "ml-6")}>
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-neutral-100">{i ? "L" : "M"}</span>
                 <div><span className="font-semibold">{i ? "Leo" : "Maya"}</span><span className="ml-3 text-xs text-neutral-500">{i ? "11:18" : "10:42"}</span><p className="mt-1">{message}</p></div>
               </div>
@@ -260,7 +278,7 @@ function FocusDemo() {
   return (
     <section className="bg-[#191919] text-white">
       <div className={cn(frame,"flex flex-col items-center justify-between gap-12 sm:flex-row sm:py-14")}>
-        <div>
+        <div data-reveal="">
           <h2 className={heading}>One task. 25 minutes.</h2>
           <p className="mt-4 max-w-md leading-6 text-neutral-400">Give the final proof a quiet half hour, with five minutes left for a break. Try the focus timer here.</p>
           <div className="mt-7 flex gap-3">
@@ -271,7 +289,7 @@ function FocusDemo() {
           </div>
         </div>
         <div role="timer" className="relative grid size-60 shrink-0 place-items-center font-display text-5xl font-medium tabular-nums tracking-tight sm:mr-[8%] sm:size-72 sm:text-6xl">
-          <svg aria-hidden viewBox="0 0 240 240" className="absolute inset-0">
+          <svg data-reveal="dial" aria-hidden viewBox="0 0 240 240" className="absolute inset-0">
             {Array.from({length:60},(_,i)=><path key={i} d={i%5===0 ? "M120 3v16" : "M120 3v8"} transform={"rotate("+i*6+" 120 120)"} stroke={i%5===0 ? "#fff" : "#999"}/>)}
             <path d="M120 3v29" stroke="#ff721c" strokeWidth="3" strokeLinecap="round" transform={"rotate("+(duration-remaining)*6+" 120 120)"}/>
           </svg>

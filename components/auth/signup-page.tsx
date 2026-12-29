@@ -24,16 +24,34 @@ export function SignUpPage({ onSignUp, onLogin, onBack }: SignUpPageProps) {
   const [formData, setFormData] = useState({ name: "", email: "", password: "", confirmPassword: "" })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault(); setIsLoading(true); setError("")
+    e.preventDefault()
+    if (!acceptedPolicies) {
+      setError("Please agree to the Terms of Service and Privacy Policy to continue.")
+      return
+    }
+    setIsLoading(true)
+    setError("")
     if (formData.password !== formData.confirmPassword) { setError("Passwords don't match"); setIsLoading(false); return }
     const validationError = passwordError(formData.password)
     if (validationError) { setError(validationError); setIsLoading(false); return }
     try {
-      const { data, error: authError } = await supabase.auth.signUp({ email: formData.email, password: formData.password, options: { data: { full_name: formData.name } } })
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: formData.email,
+        password: formData.password,
+        options: {
+          data: {
+            full_name: formData.name,
+            policies_accepted: acceptedPolicies,
+            terms_version: "2026-08-09",
+            privacy_version: "2026-08-09",
+          },
+        },
+      })
       if (authError) { setError(authError.message); setIsLoading(false); return }
       if (data.user) {
         const { error: insertError } = await supabase.from("users").insert({ id: data.user.id, full_name: formData.name })
@@ -74,14 +92,21 @@ export function SignUpPage({ onSignUp, onLogin, onBack }: SignUpPageProps) {
               </div>}
             </div>
             <div className="space-y-2"><Label htmlFor="confirm" className="text-sm font-medium text-slate-800">Confirm password</Label><div className="relative"><Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input id="confirm" type={showConfirm ? "text" : "password"} placeholder="Repeat your password" value={formData.confirmPassword} onChange={e => handleChange("confirmPassword", e.target.value)} className={`${fieldClass} pr-10`} required /><button type="button" aria-label={showConfirm ? "Hide password" : "Show password"} onClick={() => setShowConfirm(!showConfirm)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">{showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div>
-            <Button type="submit" className="mt-2 h-12 w-full rounded-md bg-blue-600 text-sm font-medium text-white shadow-sm hover:bg-blue-700" disabled={isLoading}>{isLoading ? <span className="flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />Creating account…</span> : <span className="flex items-center justify-center gap-2">Create workspace <ArrowUpRight className="h-4 w-4" /></span>}</Button>
+            <div className="flex items-start gap-2.5 py-1">
+              <input id="accept-policies" type="checkbox" required checked={acceptedPolicies}
+                disabled={isLoading} onChange={event => setAcceptedPolicies(event.target.checked)}
+                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-neutral-900 focus-visible:outline-offset-2" />
+              <label htmlFor="accept-policies" className="cursor-pointer text-sm leading-5 text-neutral-600">
+                I agree to the <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-neutral-900 underline underline-offset-2">Terms of Service</Link> and <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-neutral-900 underline underline-offset-2">Privacy Policy</Link>.
+              </label>
+            </div>
+            <Button type="submit" className="mt-2 h-12 w-full rounded-md bg-blue-600 text-sm font-medium text-white shadow-sm hover:bg-blue-700" disabled={isLoading || !acceptedPolicies}>{isLoading ? <span className="flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />Creating account…</span> : <span className="flex items-center justify-center gap-2">Create workspace <ArrowUpRight className="h-4 w-4" /></span>}</Button>
           </form>
           {/* TODO: Google OAuth UI — re-enable when Google provider is configured in Supabase
           <div className="relative my-7"><div className="absolute inset-0 flex items-center"><Separator /></div><div className="relative flex justify-center"><span className="bg-slate-50 px-3 font-mono text-xs text-slate-500">or continue with</span></div></div>
           <Button variant="outline" className="h-12 w-full rounded-md border-slate-200 bg-white text-sm font-medium text-slate-700 shadow-sm hover:border-slate-300 hover:text-slate-950" onClick={handleGoogleSignIn} disabled={isLoading}><GoogleIcon /> <span className="ml-2">Google</span></Button>
           */}
           <p className="mt-8 text-center text-sm text-slate-500">Already have a workspace? <button onClick={onLogin} className="font-medium text-blue-600 hover:text-blue-700">Sign in</button></p>
-          <p className="mt-10 text-center text-[11px] leading-5 text-slate-400">By creating an account, you agree to our <Link href="/terms" className="hover:text-slate-600 underline underline-offset-2 transition-colors">Terms of Service</Link> and <Link href="/privacy" className="hover:text-slate-600 underline underline-offset-2 transition-colors">Privacy Policy</Link>.</p>
           <div className="mt-5 flex items-center justify-center gap-2 text-xs text-slate-500"><Check className="h-3.5 w-3.5 text-emerald-500" /> No payment required</div>
         </div>
       </main>
