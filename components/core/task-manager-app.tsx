@@ -1,7 +1,8 @@
 "use client"
 import { normalizeDeadline } from "@/utils/deadline"
+import { SignOutScreen } from "@/components/auth/sign-out-screen"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Sidebar, type SidebarTheme } from "@/components/layout/sidebar"
 import "./studio.css"
 import { Person } from "./studio"
@@ -95,6 +96,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [tasks, setTasks] = useState<Task[]>([])
   const [currentUser, setCurrentUser] = useState<User | null>(initialUser)
+  const [signOutState, setSignOutState] = useState<"idle" | "pending" | "failed">("idle")
   const [isLoading, setIsLoading] = useState(Boolean(initialUser))
   const [focusId, setFocusId] = useState<string | null>(null)
   const [mini, setMini] = useState(false)
@@ -264,7 +266,9 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
   }, [currentUser?.id])
 
   // Fetch tasks where current user is the creator OR the named assignee (accepted only)
+  const taskRequest = useRef(0)
   const fetchTasks = async (userId: string) => {
+    const request = ++taskRequest.current
     try {
       setIsLoading(true)
 
@@ -299,12 +303,13 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
       const allTasks = [...(ownedTasks || []), ...assignedTasks]
       allTasks.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       
+      if (request !== taskRequest.current) return
       setTasks(allTasks.map(t => normalizeDeadline(t)))
     } catch (error) {
       console.error('Error fetching tasks:', error)
-      setTasks([])
+      if (request === taskRequest.current) setTasks([])
     } finally {
-      setIsLoading(false)
+      if (request === taskRequest.current) setIsLoading(false)
     }
   }
 
@@ -424,30 +429,33 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
     }
   }
 
-  const deleteTask = async (taskId: string) => {
-    if (!currentUser) return
-    try {
-      // Optimistic update - remove from UI immediately
-      const taskToDelete = tasks.find(task => task.id === taskId)
-      setTasks(prevTasks => prevTasks.filter(task => task.id !== taskId))
-
-      // Then sync with database
-      const { error } = await supabase
-        .from('task')
-        .delete()
-        .eq('id', taskId)
-        .eq('user_id', currentUser.id) // Ensure user can only delete their own tasks
-
-      if (error) {
-        console.error("Error deleting task:", error)
-        // Revert optimistic update on error
-        if (taskToDelete) {
-          setTasks(prevTasks => [...prevTasks, taskToDelete])
-        }
-      }
-    } catch (error) {
-      console.error("Error deleting task:", error)
+  const removeTask = async (taskId: string, action: "delete" | "leave") => {
+    const task = tasks.find(t => t.id === taskId)
+    if (!currentUser || !task) return false
+    if (action === "leave") {
+      if (task.user_id === currentUser.id) return false
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session || session.user.id !== currentUser.id) return false
+      const response = await fetch("/api/tasks/respond-invitation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ taskId, action }),
+      })
+      if (!response.ok || (await response.json()).success !== true) return false
+    } else {
+      if (task.user_id !== currentUser.id) return false
+      const { error, count } = await supabase.from("task")
+        .delete({ count: "exact" })
+        .eq("id", taskId)
+        .eq("user_id", currentUser.id)
+      if (error || count !== 1) return false
     }
+
+    // Ignore refreshes that started before the removal was confirmed.
+    taskRequest.current++
+    setIsLoading(false)
+    setTasks(prev => prev.filter(t => t.id !== taskId))
+    return true
   }
 
   const handleViewChange = (view: string) => {
@@ -456,18 +464,14 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
   }
 
   const handleLogoutClick = async () => {
-    if (isLoading) return
+    if (signOutState === "pending") return
 
+    setSignOutState("pending")
     try {
-      setIsLoading(true)
-
-      setTasks([])
-      setCurrentUser(null)
+      // Workspace redirects on SIGNED_OUT. Keep the current view intact if it fails.
       await onLogout()
-    } catch (err) {
-      console.error("Unexpected error during logout:", err)
-    } finally {
-      setIsLoading(false)
+    } catch {
+      setSignOutState("failed")
     }
   }
 
@@ -484,57 +488,6 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
       "smart-suggestions": "Smart Suggestions",
     }
     return map[v] || v.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase())
-  }
-
-  if (!currentUser) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center">
-          <h2 className="text-xl font-semibold mb-2">Authentication Required</h2>
-          <p className="text-muted-foreground">Please log in to access the app.</p>
-        </div>
-      </div>
-    )
-  }
-
-  const renderContent = () => {
-    switch (activeView) {
-      case "dashboard":
-        return <Dashboard onOpen={id => { const task = tasks.find(t => t.id === id); if (task) handleViewTaskFromInbox(task) }} onUpdate={updateTask} name={currentUser.name} avatar={currentUser.avatar} onAdd={() => handleViewChange("add-task")} tasks={tasks} isLoading={isLoading} />
-      case "inbox":
-        return <Inbox loadingTasks={isLoading && tasks.length === 0} tasks={tasks} user={currentUser} readKeys={readInboxTaskIds} onViewTask={handleViewTaskFromInbox} />
-      case "add-task":
-        return <AddTask tasks={tasks} onAddTask={addTask} onBack={() => setActiveView("tasks")} user={currentUser} />
-      case "tasks":
-        return <TaskList onAdd={() => handleViewChange("add-task")} onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={startFocus} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
-      case "shared-tasks":
-        return <SharedTasks onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onDeleteTask={deleteTask} user={currentUser} isLoading={isLoading} onStartFocus={startFocus} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
-      case "calendar":
-        return <Calendar tasks={getCalendarTasks()} onUpdateTask={updateTask} />
-      case "kanban":
-        return <KanbanBoard onAdd={() => handleViewChange("add-task")} tasks={tasks} onUpdateTask={updateTask} onStartFocus={startFocus} user={currentUser} />
-      case "activity":
-        return <ActivityFeed user={currentUser} />
-      case "invitations":
-        return (
-          <InvitationsPage
-            invitations={pendingInvitations}
-            onAccept={handleAcceptInvitation}
-            onReject={handleRejectInvitation}
-            onGoToDashboard={() => handleViewChange("dashboard")}
-          />
-        )
-      case "settings":
-        return <Settings user={currentUser} sidebarTheme={sidebarTheme} onSidebarThemeChange={changeSidebarTheme} />
-      case "profile":
-        return <ProfilePage user={currentUser} onUpdateUser={handleUpdateUser} />
-      case "ai-assistant":
-        return <AIAssistant tasks={tasks} user={currentUser} onTaskCreated={addTask} persistedSessionId={aiSessionId} onSessionChange={setAiSessionId} />
-      case "smart-suggestions":
-        return <AIWorkPlanner tasks={tasks} mode="suggestions" />
-      default:
-        return <Dashboard onOpen={id => { const task = tasks.find(t => t.id === id); if (task) handleViewTaskFromInbox(task) }} onUpdate={updateTask} name={currentUser.name} avatar={currentUser.avatar} onAdd={() => handleViewChange("add-task")} tasks={tasks} isLoading={isLoading} />
-    }
   }
 
   const inboxNotificationKeys = tasks
@@ -565,6 +518,57 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
   }, [activeView, inboxNotificationKeySignature, readInboxTaskIds])
 
   const inboxCount = inboxNotificationKeys.filter(id => !readInboxTaskIds.includes(id)).length
+
+  if (!currentUser) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold mb-2">Authentication Required</h2>
+          <p className="text-muted-foreground">Please log in to access the app.</p>
+        </div>
+      </div>
+    )
+  }
+
+  const renderContent = () => {
+    switch (activeView) {
+      case "dashboard":
+        return <Dashboard onOpen={id => { const task = tasks.find(t => t.id === id); if (task) handleViewTaskFromInbox(task) }} onUpdate={updateTask} name={currentUser.name} avatar={currentUser.avatar} onAdd={() => handleViewChange("add-task")} tasks={tasks} isLoading={isLoading} />
+      case "inbox":
+        return <Inbox loadingTasks={isLoading && tasks.length === 0} tasks={tasks} user={currentUser} readKeys={readInboxTaskIds} onViewTask={handleViewTaskFromInbox} />
+      case "add-task":
+        return <AddTask tasks={tasks} onAddTask={addTask} onBack={() => setActiveView("tasks")} user={currentUser} />
+      case "tasks":
+        return <TaskList onAdd={() => handleViewChange("add-task")} onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onRemoveTask={removeTask} user={currentUser} isLoading={isLoading} onStartFocus={startFocus} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
+      case "shared-tasks":
+        return <SharedTasks onRefresh={() => fetchTasks(currentUser.id)} tasks={tasks} onUpdateTask={updateTask} onRemoveTask={removeTask} user={currentUser} isLoading={isLoading} onStartFocus={startFocus} openTaskId={openTaskId} onClearOpenTask={() => setOpenTaskId(null)} />
+      case "calendar":
+        return <Calendar tasks={getCalendarTasks()} onUpdateTask={updateTask} />
+      case "kanban":
+        return <KanbanBoard onAdd={() => handleViewChange("add-task")} tasks={tasks} onUpdateTask={updateTask} onStartFocus={startFocus} user={currentUser} />
+      case "activity":
+        return <ActivityFeed user={currentUser} />
+      case "invitations":
+        return (
+          <InvitationsPage
+            invitations={pendingInvitations}
+            onAccept={handleAcceptInvitation}
+            onReject={handleRejectInvitation}
+            onGoToDashboard={() => handleViewChange("dashboard")}
+          />
+        )
+      case "settings":
+        return <Settings user={currentUser} sidebarTheme={sidebarTheme} onSidebarThemeChange={changeSidebarTheme} />
+      case "profile":
+        return <ProfilePage user={currentUser} onUpdateUser={handleUpdateUser} />
+      case "ai-assistant":
+        return <AIAssistant tasks={tasks} user={currentUser} onTaskCreated={addTask} persistedSessionId={aiSessionId} onSessionChange={setAiSessionId} />
+      case "smart-suggestions":
+        return <AIWorkPlanner tasks={tasks} mode="suggestions" />
+      default:
+        return <Dashboard onOpen={id => { const task = tasks.find(t => t.id === id); if (task) handleViewTaskFromInbox(task) }} onUpdate={updateTask} name={currentUser.name} avatar={currentUser.avatar} onAdd={() => handleViewChange("add-task")} tasks={tasks} isLoading={isLoading} />
+    }
+  }
 
   const sidebarProps = {
     theme: sidebarTheme,
@@ -655,9 +659,9 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
                   </DropdownMenuItem>
                 </div>
                 <div className="border-t border-slate-100 py-1">
-                  <DropdownMenuItem onClick={handleLogoutClick} disabled={isLoading} className="gap-2 text-red-500 focus:text-red-600">
+                  <DropdownMenuItem onClick={handleLogoutClick} disabled={signOutState === "pending"} className="gap-2 text-red-500 focus:text-red-600">
                     <LogOut className="h-4 w-4" />
-                    {isLoading ? "Signing out…" : "Sign out"}
+                    {signOutState === "pending" ? "Signing out…" : "Sign out"}
                   </DropdownMenuItem>
                 </div>
               </DropdownMenuContent>
@@ -665,6 +669,13 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
           </div>
         </header>
 
+        {signOutState === "pending" && <SignOutScreen />}
+        {signOutState === "failed" && (
+          <div role="alert" className="flex items-center justify-between gap-3 border-b bg-background px-5 py-3 text-sm">
+            <span>We couldn't sign you out. Check your connection and try again.</span>
+            <Button variant="outline" size="sm" onClick={handleLogoutClick}>Try again</Button>
+          </div>
+        )}
         <main className="min-h-0 flex-1 overflow-hidden">{renderContent()}</main>
       </div>
     </div>

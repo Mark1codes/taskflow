@@ -5,6 +5,36 @@ import { Person, byDay, dayKey, localKey } from "./studio"
 import { RefreshCw, Activity } from "lucide-react"
 import supabase from '@/utils/supabase'
 import { getAvatarDisplayUrl } from "@/utils/avatar"
+import { Skeleton } from "@/components/ui/skeleton"
+
+function Placeholder({ className }: { className: string }) {
+  return <Skeleton aria-hidden="true" className={`motion-reduce:animate-none ${className}`} />
+}
+
+function ActivitySkeleton() {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading activity</span>
+      <div aria-hidden="true">
+        <Placeholder className="my-2 h-5 w-40" />
+        <ol className="studio-log">
+          {["58%", "42%", "68%", "50%", "61%"].map(width => (
+            <li key={width} className="flex items-center gap-3">
+              <Placeholder className="size-8 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2 border-b py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="w-full max-w-lg space-y-2">
+                  <Placeholder className="h-3.5 w-3/4" />
+                  <div style={{ width }}><Placeholder className="h-3" /></div>
+                </div>
+                <Placeholder className="h-3 w-14 shrink-0" />
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  )
+}
 
 interface ActivityEvent {
   id: string
@@ -100,25 +130,30 @@ export function ActivityFeed({ user }: ActivityFeedProps) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h1>Activity</h1><p className="mt-1 text-muted-foreground">Task history &middot; {short(dates[0])} &ndash; {short(new Date())}</p></div>
           <div className="flex items-center gap-2">
-            <button onClick={()=>setRefresh(n=>n+1)} disabled={isLoading} aria-label="Refresh activity" className="rounded-md p-2 hover:bg-muted"><RefreshCw size={16} className={isLoading?"animate-spin":""}/></button>
+            <button onClick={()=>setRefresh(n=>n+1)} disabled={isLoading} aria-label="Refresh activity" className="rounded-md p-2 hover:bg-muted"><RefreshCw size={16} className={isLoading?"motion-safe:animate-spin":""}/></button>
             <select aria-label="Activity period" value={range} onChange={e=>setRange(Number(e.target.value))} className="rounded-md border bg-card px-3 py-2 text-sm">
               <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option>
             </select>
           </div>
         </div>
         <div className="my-6 flex flex-col gap-5 border-b py-5 sm:flex-row sm:items-center">
-          <div className="sm:border-r sm:pr-8"><strong className="font-display text-4xl">{visible.length}</strong><p className="text-sm">Recent activities</p></div>
+          <div className="sm:border-r sm:pr-8">
+            {isLoading ? <Placeholder className="mb-1 h-8 w-12" /> : <strong className="font-display text-4xl">{visible.length}</strong>}
+            <p className="text-sm">Recent activities</p>
+          </div>
           <div className="flex min-w-0 flex-1 gap-1">
-            {dates.map((d,i)=><div key={localKey(d)} className="min-w-0 flex-1 text-center" title={short(d)+" - "+buckets[i].reduce((a,b)=>a+b,0)+" events"}>
+            {dates.map((d,i)=><div key={localKey(d)} className="min-w-0 flex-1 text-center" title={isLoading ? undefined : short(d)+" - "+buckets[i].reduce((a,b)=>a+b,0)+" events"}>
               <div className="flex h-16 items-end justify-center gap-px border-b pb-px sm:gap-1">
-                {buckets[i].map((count,index)=><span key={index} className="w-full max-w-2 rounded-t-sm bg-[#298359]" style={{height:count ? count/peak*100+"%" : "0%"}}/>)}
+                {isLoading ? <Placeholder className={`w-full max-w-8 rounded-b-none ${["h-5","h-9","h-7","h-12","h-8","h-6","h-10"][i%7]}`} /> :
+                  buckets[i].map((count,index)=><span key={index} className="w-full max-w-2 rounded-t-sm bg-[#298359]" style={{height:count ? count/peak*100+"%" : "0%"}}/>)}
               </div>
               <span className="mt-1 block text-[11px] text-muted-foreground">{range===7 ? <><span className="hidden md:inline">{d.toLocaleDateString("en-US",{weekday:"short"})} </span>{d.getDate()}</> : i%7===0 ? d.getDate() : ""}</span>
             </div>)}
           </div>
         </div>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {!error && !visible.length && <div className="studio-empty" role="status"><Activity/><h2>{isLoading?"Loading activity...":"No activity in this period"}</h2></div>}
+        {isLoading && <ActivitySkeleton />}
+        {!isLoading && !error && !visible.length && <div className="studio-empty" role="status"><Activity/><h2>No activity in this period</h2></div>}
         {byDay(visible).map(([day,events])=>
           <section key={day} className="mb-6">
             <h2 className="text-lg">{new Date(day+"T12:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"})}</h2>

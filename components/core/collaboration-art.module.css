@@ -1,0 +1,36 @@
+@media (prefers-reduced-motion: no-preference) {
+  .letter { animation: lift 4.8s ease-in-out infinite; }
+  .task { animation: fileTask 5s ease-in-out infinite; }
+  .pointer { animation: handoff 5s ease-in-out infinite; }
+  .spark {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: twinkle 4.8s ease-in-out infinite;
+  }
+  .trail { animation: travel 8s linear infinite; }
+}
+
+@keyframes lift {
+  0%, 85%, 100% { transform: translateY(8px); }
+  30%, 55% { transform: translateY(-15px); }
+}
+
+@keyframes fileTask {
+  0%, 15%, 100% { transform: translate(10px, -11px); }
+  42%, 75% { transform: translate(0, 9px); }
+}
+
+@keyframes handoff {
+  0%, 15%, 100% { transform: translate(1px, -17px); }
+  42% { transform: translate(-9px, 3px); }
+  60%, 75% { transform: translate(14px, 17px); }
+}
+
+@keyframes twinkle {
+  0%, 80%, 100% { transform: scale(.65) rotate(-12deg); }
+  35% { transform: scale(1.1) rotate(10deg); }
+}
+
+@keyframes travel {
+  to { stroke-dashoffset: -40; }
+}

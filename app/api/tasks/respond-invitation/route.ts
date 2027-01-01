@@ -12,7 +12,8 @@ export async function POST(req: NextRequest) {
   }
 
   const { taskId, action } = await req.json()
-  if (!taskId || !['accept', 'reject'].includes(action)) {
+  const validId = typeof taskId === 'string' ? taskId.trim().length > 0 : Number.isSafeInteger(taskId)
+  if (!validId || !['accept', 'reject', 'leave'].includes(action)) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }
 
@@ -22,9 +23,32 @@ export async function POST(req: NextRequest) {
   })
 
   // Get user info to know which assignee record to update
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user } } = await supabase.auth.getUser(token)
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  if (action === 'leave') {
+    const { data: task, error: lookupError } = await supabase
+      .from('task').select('user_id').eq('id', taskId).maybeSingle()
+    if (lookupError || !task || task.user_id === user.id) {
+      return NextResponse.json({ error: 'Cannot leave this task.' }, { status: 403 })
+    }
+
+    // Assignment deletion may be owner-only under RLS. Never take the assignee ID from the request.
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const assignments = key ? createClient(SUPABASE_URL, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }) : supabase
+    const { error, count } = await assignments.from('task_assignees')
+      .delete({ count: 'exact' })
+      .eq('task_id', taskId)
+      .eq('user_id', user.id)
+      .eq('status', 'accepted')
+    if (error || !count) {
+      return NextResponse.json({ error: 'Could not confirm removal.' }, { status: error ? 500 : 409 })
+    }
+    return NextResponse.json({ success: true })
   }
 
   const newStatus = action === 'accept' ? 'accepted' : 'rejected'

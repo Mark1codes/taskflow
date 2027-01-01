@@ -136,6 +136,9 @@ export function Workspace() {
   if (!user) return <WorkspaceLoader />
   return <TaskManagerApp user={user} onLogout={async () => {
     const { error } = await supabase.auth.signOut()
-    if (error) await supabase.auth.signOut({ scope: "local" })
+    if (error) {
+      const { error: localError } = await supabase.auth.signOut({ scope: "local" })
+      if (localError) throw localError
+    }
   }} />
 }

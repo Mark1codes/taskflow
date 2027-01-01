@@ -5,9 +5,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
-import { Search, ChevronDown, CircleDashed, CircleDot, MoreHorizontal, Trash2, CheckCircle2, RefreshCw, Plus, ArrowUpDown, Timer, ListChecks, Clock, Lock, Paperclip } from "lucide-react"
+import { Search, ChevronDown, CircleDashed, CircleDot, MoreHorizontal, LogOut, Trash2, CheckCircle2, RefreshCw, Plus, ArrowUpDown, Timer, ListChecks, Clock, Lock, Paperclip } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { CompleteTaskDialog } from "./complete-task-dialog"
 import { TaskDetailModal, TaskPriority } from "./task-detail-modal"
 import { EditTaskModal } from "./edit-task-modal"
@@ -43,7 +47,7 @@ interface TaskListProps {
   onRefresh?: () => Promise<void>
   tasks: Task[]
   onUpdateTask: (taskId: string, updates: any) => Promise<boolean>
-  onDeleteTask: (taskId: string) => void
+  onRemoveTask: (taskId: string, action: "delete" | "leave") => Promise<boolean>
   user: any
   isLoading?: boolean
   onStartFocus?: (task: any) => void
@@ -59,7 +63,7 @@ const statusConfig: Record<string, {label:string; icon:typeof CircleDot; color:s
 
 const statusOrder = ["todo", "in-progress", "completed"]
 
-export function TaskList({ onAdd, shared, onRefresh, heading = "My Tasks", tasks: initialTasks, onUpdateTask, onDeleteTask, user, isLoading = false, onStartFocus, openTaskId, onClearOpenTask }: TaskListProps) {
+export function TaskList({ onAdd, shared, onRefresh, heading = "My Tasks", tasks: initialTasks, onUpdateTask, onRemoveTask, user, isLoading = false, onStartFocus, openTaskId, onClearOpenTask }: TaskListProps) {
   const [tasks, setTasks] = useState<Task[]>(initialTasks)
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
@@ -198,9 +202,23 @@ export function TaskList({ onAdd, shared, onRefresh, heading = "My Tasks", tasks
     onUpdateTask(taskToComplete.id, updates)
   }
 
-  const handleDelete = (taskId: string) => {
-    setTasks(prev => prev.filter(t => t.id !== taskId))
-    onDeleteTask(taskId)
+  const [removal, setRemoval] = useState<{ task: Task; action: "leave" | "delete" } | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const [removalError, setRemovalError] = useState(false)
+  const leaving = removal?.action === "leave"
+
+  const confirmRemoval = async () => {
+    if (!removal || removing) return
+    setRemoving(true)
+    setRemovalError(false)
+    try {
+      if (await onRemoveTask(removal.task.id, removal.action)) setRemoval(null)
+      else setRemovalError(true)
+    } catch {
+      setRemovalError(true)
+    } finally {
+      setRemoving(false)
+    }
   }
 
   const toggleSubtask = (taskId: string, subtaskId: string) => {
@@ -360,8 +378,13 @@ export function TaskList({ onAdd, shared, onRefresh, heading = "My Tasks", tasks
                     <DropdownMenuItem onClick={(e) => { e.stopPropagation(); toggleStatus(task.id, task.status); }} className="gap-2">
                       <ArrowUpDown className="h-3.5 w-3.5" /> Cycle status
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleDelete(task.id); }} className="gap-2 text-red-500 focus:text-red-600">
-                      <Trash2 className="h-3.5 w-3.5" /> Delete task
+                    <DropdownMenuItem onSelect={() => {
+                      setRemovalError(false)
+                      setRemoval({ task, action: task.user_id === user?.id ? "delete" : "leave" })
+                    }} className="gap-2 text-red-500 focus:text-red-600">
+                      {task.user_id === user?.id
+                        ? <><Trash2 size={14} /> Delete task</>
+                        : <><LogOut size={14} /> Leave task</>}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -388,6 +411,28 @@ export function TaskList({ onAdd, shared, onRefresh, heading = "My Tasks", tasks
           </article>
         })}
       </div>
+
+      <AlertDialog open={!!removal} onOpenChange={open => { if (!open && !removing) setRemoval(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{leaving ? "Leave this task?" : "Delete this task?"}</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {leaving
+                ? `You’ll no longer see “${removal?.task.title}” in your workspace. The owner and other collaborators will keep access.`
+                : `“${removal?.task.title}” will be permanently deleted for everyone. This can’t be undone.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {removalError && <p role="alert" className="text-sm text-destructive">
+            {leaving ? "We couldn’t confirm you left this task." : "We couldn’t confirm the deletion."} Refresh your tasks and try again.
+          </p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
+            <Button variant="destructive" disabled={removing} onClick={confirmRemoval}>
+              {removing ? (leaving ? "Leaving…" : "Deleting…") : (leaving ? "Leave task" : "Delete task")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <CompleteTaskDialog
         isOpen={!!taskToComplete}

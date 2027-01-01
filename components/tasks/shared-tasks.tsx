@@ -7,7 +7,7 @@ interface SharedTasksProps {
   onRefresh?: () => Promise<void>
   tasks: any[]
   onUpdateTask: (taskId: string, updates: any) => Promise<boolean>
-  onDeleteTask: (taskId: string) => void
+  onRemoveTask: (taskId: string, action: "delete" | "leave") => Promise<boolean>
   user: any
   isLoading?: boolean
   onStartFocus?: (task: any) => void
@@ -15,7 +15,7 @@ interface SharedTasksProps {
   onClearOpenTask?: () => void
 }
 
-export function SharedTasks({ onRefresh, tasks, onUpdateTask, onDeleteTask, user, isLoading, onStartFocus, openTaskId, onClearOpenTask }: SharedTasksProps) {
+export function SharedTasks({ onRefresh, tasks, onUpdateTask, onRemoveTask, user, isLoading, onStartFocus, openTaskId, onClearOpenTask }: SharedTasksProps) {
   // Filter tasks where the current user is an accepted assignee BUT NOT the creator
   const sharedTasks = tasks.filter(t => 
     t.user_id !== user?.id && 
@@ -41,7 +41,7 @@ export function SharedTasks({ onRefresh, tasks, onUpdateTask, onDeleteTask, user
       <TaskList heading="Shared with Me" shared onRefresh={onRefresh}
         tasks={sharedTasks} 
         onUpdateTask={onUpdateTask} 
-        onDeleteTask={onDeleteTask} 
+        onRemoveTask={onRemoveTask}
         user={user} 
         isLoading={isLoading} 
         onStartFocus={onStartFocus} 

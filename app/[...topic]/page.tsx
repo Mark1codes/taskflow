@@ -2,8 +2,6 @@ import { notFound } from "next/navigation"
 import { MarketingNav, MarketingFooter, DetailView } from "@/components/core/landing-navigation"
 import { pageMetadata, topicNames, topics } from "@/lib/seo"
 
-export const dynamicParams = false
-
 export function generateStaticParams() {
   return topicNames.map(name => ({ topic: topics[name][0].slice(1).split("/") }))
 }
