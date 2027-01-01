@@ -7,7 +7,11 @@ const nextConfig = {
   // pdf-parse loads pdf.js test fixtures into memory when bundled, causing crashes.
   serverExternalPackages: ['pdf-parse', 'mammoth'],
   
-  // OWASP A05: Security Misconfiguration
+  // Preserve existing links to the original share image.
+  async rewrites() {
+    return [{ source: "/share", destination: "/taskflow-social.png" }]
+  },
+
   async redirects() {
     return [{
       source: "/:path*",

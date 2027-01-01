@@ -2,7 +2,7 @@ import { LandingPage } from "@/components/core/landing-page"
 import { SessionRedirect } from "@/components/auth/session-redirect"
 import { pageMetadata, siteUrl } from "@/lib/seo"
 
-const description = "Plan your day with TaskFlow, an AI task manager with smart suggestions, Kanban boards, team collaboration, a calendar and a built-in focus timer."
+const description = "Let AI help you pick your next task. Plan your day, track work on a Kanban board and focus with a built-in timer."
 export const metadata = pageMetadata("/", "TaskFlow \u2013 AI Task Manager, Kanban Board & Daily Planner", description)
 
 const application = {

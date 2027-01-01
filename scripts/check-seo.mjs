@@ -4,6 +4,7 @@ import { request } from "node:http"
 
 const base = new URL(process.argv[2] || "http://localhost:3000")
 const site = "https://taskflowai.pro"
+const preview = new URL("https://taskflowv1.vercel.app/taskflow-social.png")
 const titles = new Set()
 const descriptions = new Set()
 async function get(path) {
@@ -24,7 +25,12 @@ for (const path of paths) {
   assert.equal(html.match(/<h1[ >]/g)?.length, 1, path + " heading")
   const canonical = html.match(/rel="canonical" href="([^"]+)"/)?.[1]
   assert.equal(new URL(canonical).href, site + path, path + " canonical")
-  assert.ok(html.includes('property="og:image" content="' + site + '/share"'), path + " preview")
+  for (const tag of ["og", "twitter"]) {
+    assert.ok(html.includes(`"${tag}:image" content="${preview.href}"`), path + " " + tag + " preview")
+    const summary = html.match(new RegExp(`"${tag}:description" content="([^"]+)"`))?.[1]
+    assert.ok(summary && summary.length <= 125, path + " " + tag + " description")
+  }
+  assert.ok(html.includes('property="og:image:type" content="image/png"'), path + " preview type")
   assert.ok(!html.includes("noindex"), path)
   const title = html.match(/<title>([^<]+)<\/title>/)?.[1]
   const description = html.match(/name="description" content="([^"]+)"/)?.[1]
@@ -43,10 +49,16 @@ for (const path of ["/login", "/signup", "/forgot-password", "/reset-password", 
   assert.match(await get(path), /name="robots" content="noindex, nofollow"/, path)
   assert.ok(!paths.includes(path))
 }
-const image = await fetch(new URL("/share", base))
+const local = ["localhost", "127.0.0.1"].includes(base.hostname)
+const image = await fetch(local ? new URL(preview.pathname, base) : preview)
+assert.equal(image.status, 200, "Social preview must be publicly accessible")
 assert.equal(image.headers.get("content-type"), "image/png")
 const bytes = Buffer.from(await image.arrayBuffer())
 assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 630])
+if (local) {
+  const legacy = await fetch(new URL("/share", base))
+  assert.ok(Buffer.from(await legacy.arrayBuffer()).equals(bytes), "Legacy share image")
+}
 const missing = await fetch(new URL("/features/unknown-page", base))
 assert.equal(missing.status, 404)
 if (base.protocol === "http:" && ["localhost", "127.0.0.1"].includes(base.hostname)) {
