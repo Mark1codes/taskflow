@@ -48,4 +48,7 @@ supabase/migrations/*
 !supabase/migrations/20261228000200_task_workflows.sql
 !supabase/migrations/20261228000300_assistant_credits.sql
 
+# VS Code workspace settings
+.vscode/
+
 
