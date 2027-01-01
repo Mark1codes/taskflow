@@ -1,8 +1,11 @@
+import { pageMetadata } from "@/lib/seo"
 import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Shield, Clock } from 'lucide-react';
 import { BrandLogo } from '@/components/layout/brand-logo';
 import { Button } from '@/components/ui/button';
+
+export const metadata = pageMetadata("/privacy", "Privacy Policy | TaskFlow", "Learn what information TaskFlow collects, how your data is used and how to manage your privacy.")
 
 export default function PrivacyPolicy() {
   const sections = [
@@ -31,7 +34,7 @@ export default function PrivacyPolicy() {
             </nav>
           </div>
           <Button asChild variant="outline" size="sm" className="hidden sm:flex h-9 w-9 p-0 border-slate-200 text-slate-600 hover:bg-slate-50">
-            <Link href="/?action=signup" aria-label="Back to Sign Up"><ArrowLeft className="h-4 w-4" /></Link>
+            <Link href="/signup" aria-label="Back to Sign Up"><ArrowLeft className="h-4 w-4" /></Link>
           </Button>
         </div>
       </header>

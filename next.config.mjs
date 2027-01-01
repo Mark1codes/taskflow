@@ -8,6 +8,15 @@ const nextConfig = {
   serverExternalPackages: ['pdf-parse', 'mammoth'],
   
   // OWASP A05: Security Misconfiguration
+  async redirects() {
+    return [{
+      source: "/:path*",
+      has: [{ type: "host", value: "www\\.taskflowai\\.pro" }],
+      destination: "https://taskflowai.pro/:path*",
+      permanent: true,
+    }]
+  },
+
   async headers() {
     return [
       {

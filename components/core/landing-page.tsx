@@ -1,6 +1,7 @@
 "use client"
 import Link from "next/link"
-import { LandingMenus, MobileMenus, DetailView, sections } from "./landing-navigation"
+import "./studio.css"
+import { MarketingNav, MarketingFooter } from "./landing-navigation"
 import { LaunchStory } from "./launch-story"
 import { Dashboard } from "./dashboard"
 import { KanbanBoard } from "@/components/tasks/kanban-board"
@@ -9,7 +10,6 @@ import { StudioArt } from "./studio-art"
 import { Sidebar } from "@/components/layout/sidebar"
 import { Person, localKey } from "./studio"
 
-import { BrandLogo } from "@/components/layout/brand-logo"
 import { Button } from "@/components/ui/button"
 import {
   ArrowDown,
@@ -59,8 +59,8 @@ function HeroMark() {
   )
 }
 
-function useLandingMotion(detail: string | null) {
-  const ref = useRef<HTMLElement>(null)
+function useLandingMotion() {
+  const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const page = ref.current
     if (!page || !window.IntersectionObserver || !Element.prototype.animate) return
@@ -105,19 +105,14 @@ function useLandingMotion(detail: string | null) {
       reduced.removeEventListener("change", cancel)
       page.removeEventListener("focusin", cancel)
     }
-  }, [detail])
+  }, [])
   return ref
 }
 
-interface LandingPageProps {
-  onLogin: () => void
-  onSignUp: () => void
-}
-
 const features = [
-  { icon: CheckCircle2, title: "Stay focused", description: "A clean workspace that helps you prioritize what matters most." },
-  { icon: Users, title: "Work in sync", description: "Keep everyone aligned with clarity across tasks and projects." },
-  { icon: Zap, title: "Move faster", description: "From planning to execution, keep momentum without the noise." },
+  { icon: CheckCircle2, title: "Plan your day", description: "Use Smart Suggestions to spot overdue tasks and choose what to tackle first." },
+  { icon: Users, title: "Share the work", description: "Assign tasks to teammates and keep files and feedback beside each deadline." },
+  { icon: Zap, title: "Start a focus session", description: "Pick one task, start the timer and track the minutes you spend on it." },
 ]
 
 const tools = [
@@ -184,20 +179,22 @@ const metrics = [
 
 function WorkspacePreview() {
   const [view, setView] = useState(0)
-  const now = new Date()
+  // Keep server and client markup identical until the visitor's local clock is available.
+  const [now, setNow] = useState(() => new Date(2026, 0, 14, 10))
+  useEffect(() => setNow(new Date()), [])
   const dateOnly = (offset: number) => {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
     return localKey(date)
   }
   const demoTasks = [
-    { id: "demo-1", title: "Review homepage copy", status: "in-progress", priority: "high", due_date: dateOnly(0), category: "Marketing", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 35 },
-    { id: "demo-2", title: "Finalize launch checklist", status: "todo", priority: "medium", due_date: dateOnly(0), category: "Product", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 0 },
-    { id: "demo-3", title: "Prepare customer update", status: "todo", priority: "low", due_date: dateOnly(0), category: "Operations", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 0 },
-    { id: "demo-4", title: "Review onboarding flow", status: "completed", priority: "low", due_date: dateOnly(-1), category: "Product", completed_at: new Date().toISOString(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 50 },
-    { id: "demo-5", title: "Prepare sprint notes", status: "in-progress", priority: "medium", due_date: dateOnly(2), category: "Operations", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 20 },
-    { id: "demo-6", title: "Check launch analytics", status: "todo", priority: "high", due_date: dateOnly(4), category: "Growth", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 0 },
-    { id: "demo-7", title: "Send partner brief", status: "todo", priority: "medium", due_date: dateOnly(-2), category: "Marketing", created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 0 },
-    { id: "demo-8", title: "Polish settings page", status: "completed", priority: "low", due_date: dateOnly(-3), category: "Product", completed_at: new Date().toISOString(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user_id: "demo", time_spent_minutes: 45 },
+    { id: "demo-1", title: "Review homepage copy", status: "in-progress", priority: "high", due_date: dateOnly(0), category: "Marketing", created_at: now.toISOString(), updated_at: now.toISOString(), user_id: "demo", time_spent_minutes: 35 },
+    { id: "demo-2", title: "Finalize launch checklist", status: "todo", priority: "medium", due_date: dateOnly(0), category: "Product", created_at: now.toISOString(), updated_at: now.toISOString(), user_id: "demo", time_spent_minutes: 0 },
+    { id: "demo-3", title: "Prepare customer update", status: "todo", priority: "low", due_date: dateOnly(0), category: "Operations", created_at: now.toISOString(), updated_at: now.toISOString(), user_id: "demo", time_spent_minutes: 0 },
+    { id: "demo-4", title: "Review onboarding flow", status: "completed", priority: "low", due_date: dateOnly(-1), category: "Product", completed_at: now.toISOString(), created_at: now.toISOString(), updated_at: now.toISOString(), user_id: "demo", time_spent_minutes: 50 },
+    { id: "demo-5", title: "Prepare sprint notes", status: "in-progress", priority: "medium", due_date: dateOnly(2), category: "Operations", created_at: now.toISOString(), updated_at: now.toISOString(), user_id: "demo", time_spent_minutes: 20 },
+    { id: "demo-6", title: "Check launch analytics", status: "todo", priority: "high", due_date: dateOnly(4), category: "Growth", created_at: now.toISOString(), updated_at: now.toISOString(), user_id: "demo", time_spent_minutes: 0 },
+    { id: "demo-7", title: "Send partner brief", status: "todo", priority: "medium", due_date: dateOnly(-2), category: "Marketing", created_at: now.toISOString(), updated_at: now.toISOString(), user_id: "demo", time_spent_minutes: 0 },
+    { id: "demo-8", title: "Polish settings page", status: "completed", priority: "low", due_date: dateOnly(-3), category: "Product", completed_at: now.toISOString(), created_at: now.toISOString(), updated_at: now.toISOString(), user_id: "demo", time_spent_minutes: 45 },
   ]
   const previewTasks = demoTasks.map(({ id, title, status }) => ({ id, title, status }))
   const noop = () => {}
@@ -235,10 +232,10 @@ function WorkspacePreview() {
                 </div>
               </div>
             </header>
-            <main className={view === 2 ? "min-h-0 flex-1 overflow-hidden" : "studio-page min-h-0 flex-1"}>
+            <div className={view === 2 ? "preview-body min-h-0 flex-1 overflow-hidden" : "preview-body studio-page min-h-0 flex-1"}>
               {view === 0 ? (
                   <div className="relative">
-                    <Dashboard tasks={demoTasks} name="Alex Morgan" isLoading={false}
+                    <Dashboard previewDate={now} tasks={demoTasks} name="Alex Morgan" isLoading={false}
                       onOpen={noop} onAdd={noop} onUpdate={async () => true}/>
                   </div>
                 ) : view === 1 ? (
@@ -250,7 +247,7 @@ function WorkspacePreview() {
                     readOnly
                   />
                 ) : <AIAssistantPreviewAccurate />}
-            </main>
+            </div>
           </div>
         </div>
       </div>
@@ -293,7 +290,7 @@ function AIAssistantPreviewAccurate() {
           <div className="mx-auto max-w-3xl space-y-6 py-6">
             <div className="pt-3 text-center sm:pt-[3vh]">
               <StudioArt scene="assistant"/>
-              <h1 className="mt-4">How can I help, Alex?</h1>
+              <p className="mt-4 preview-title">How can I help, Alex?</p>
               <p className="mt-2 text-sm text-muted-foreground">6 open tasks · 2 completed</p>
             </div>
             <div className="mt-4 space-y-2">
@@ -318,7 +315,7 @@ function AIAssistantPreviewAccurate() {
   )
 }
 
-export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
+export function LandingPage() {
   useLayoutEffect(() => {
     if (window.location.hash) return
     const previous = window.history.scrollRestoration
@@ -327,51 +324,24 @@ export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
     return () => { window.history.scrollRestoration = previous }
   }, [])
 
-  const [isVisible, setIsVisible] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [selectedDetail, setSelectedDetail] = useState<string | null>(null)
-
-  const openDetail = (title: string) => {
-    setSelectedDetail(title)
-    setMobileMenuOpen(false)
-    window.scrollTo({ top: 0, behavior: "smooth" })
-  }
-
-  useEffect(() => {
-    const timer = setTimeout(() => setIsVisible(true), 80)
-    return () => clearTimeout(timer)
-  }, [])
-
-  const landingRef = useLandingMotion(selectedDetail)
-
+  const landingRef = useLandingMotion()
 
   return (
-    <div className="min-h-screen overflow-clip bg-slate-50 text-[#171717]">
-      <nav className="sticky top-0 z-50 bg-slate-50/95 backdrop-blur-xl">
-        <div className="relative mx-auto flex h-[68px] max-w-7xl items-center justify-between px-5 sm:px-8">
-          <BrandLogo className={`w-[108px] shrink-0 sm:w-[132px] transition-all duration-500 ${isVisible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"}`} />
-          <LandingMenus open={openDetail}/>
-          <div className="flex items-center gap-2"><Button variant="outline" onClick={onLogin} className="hidden h-9 rounded-md border-slate-300 px-4 text-sm font-medium text-slate-900 shadow-none sm:inline-flex">Sign in</Button><Button onClick={onSignUp} className="max-[369px]:hidden h-9 rounded-md bg-blue-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-700">Create workspace</Button><button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label="Toggle navigation" aria-expanded={mobileMenuOpen} className="ml-1 rounded-md p-2 text-slate-500 lg:hidden"><Menu className="h-5 w-5" /></button></div>
-        </div>
-        {mobileMenuOpen && <MobileMenus open={openDetail}/>}
-      </nav>
-
-      {selectedDetail ? <DetailView name={selectedDetail} open={openDetail} onBack={() => {
-        setSelectedDetail(null)
-        window.scrollTo(0, 0)
-      }} onSignUp={onSignUp} /> : <main ref={landingRef}>
+    <div ref={landingRef} className="min-h-screen overflow-clip bg-slate-50 text-[#171717]">
+      <MarketingNav />
+      <main>
         <section className="mx-auto max-w-7xl px-5 pt-10 sm:px-8 sm:pt-12">
           <div className="sm:text-center">
             <h1 data-reveal="" className="text-[clamp(2rem,10.3vw,2.5rem)] leading-[1.01] sm:text-5xl lg:text-[64px] lg:leading-[.98]">
-              All your tasks.<br />
+              AI task management.<br />
               <HeroMark/>One clear flow.
             </h1>
             <p data-reveal="" data-delay="70" className="mx-auto mt-5 max-w-xl font-display leading-[1.4] tracking-[-.02em] text-slate-500">
-              Plan, track, and deliver work with a focused, flexible workspace.<br className="hidden sm:block" /> Tasks, projects, and AI in one beautifully simple flow.
+              Prioritize tasks with AI, track projects on a Kanban board, and make time for focused work with a built-in timer.
             </p>
             <div data-reveal="" data-delay="140" className="mt-6 flex gap-3 sm:justify-center">
-              <Button onClick={onSignUp} className="h-11 gap-2 px-4 sm:px-5">Create workspace <ArrowRight size={16}/></Button>
-              <Button variant="outline" onClick={onLogin} className="h-11 bg-white px-5 sm:px-8">Sign in</Button>
+              <Button asChild className="h-11 gap-2 px-4 sm:px-5"><Link href="/signup">Create workspace <ArrowRight size={16}/></Link></Button>
+              <Button variant="outline" asChild className="h-11 bg-white px-5 sm:px-8"><Link href="/login">Sign in</Link></Button>
             </div>
           </div>
           <WorkspacePreview />
@@ -397,6 +367,7 @@ export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
               <Sparkles className="mb-5 text-orange-600" />
               <h2 className="text-4xl leading-[1.05] sm:text-5xl">Turn a goal into a task list.</h2>
               <p className="mt-5 leading-6 text-slate-500">Describe your project to the AI assistant. Break down the work, estimate time, and decide what to do first.</p>
+              <Link href="/features/ai-assistant" className="mt-4 inline-flex items-center gap-2 text-sm font-medium">Explore the AI assistant <ArrowRight size={15}/></Link>
             </div>
             <div data-reveal="panel" data-delay="90" className="overflow-hidden rounded-xl border shadow-sm"><AIAssistantPreviewAccurate /></div>
           </div>
@@ -406,15 +377,8 @@ export function LandingPage({ onLogin, onSignUp }: LandingPageProps) {
 
         <section id="features" className="overflow-hidden bg-white"><div className="mx-auto max-w-7xl px-5 py-24 sm:px-8 lg:py-32"><div data-reveal="" className="mb-14 text-center"><p className="text-sm font-medium text-blue-600">Everything you need to ship work</p><h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-slate-950 sm:text-4xl">A calmer way to get things done.</h2></div><div data-reveal="" data-delay="80"><FeatureCarousel /></div></div></section>
 
-        <section id="footer" className="border-t bg-slate-50 text-slate-950"><div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24"><div data-reveal="" className="flex flex-col justify-between gap-10 border-b border-slate-200 pb-16 sm:flex-row sm:items-end"><div><h2 className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Ready to get started?</h2><p className="mt-4 max-w-sm text-base leading-7 text-slate-600">Create your workspace and start getting things done.</p></div><Button onClick={onSignUp} className="h-12 self-start rounded-md bg-blue-600 px-7 text-base text-white hover:bg-blue-700 sm:self-auto">Create workspace <ArrowRight className="ml-2 h-4 w-4" /></Button></div><footer data-reveal="" data-delay="80" className="grid gap-10 pt-12 sm:grid-cols-[1.5fr_1fr_1fr_1fr]"><div><BrandLogo className="w-[150px]"  /><p className="mt-5 max-w-xs text-sm leading-6 text-slate-500">The modern task management platform for productive teams.</p></div>{sections.map(section => (
-          <div key={section.label}>
-            <p className="text-sm font-medium">{section.label}</p>
-            <div className="mt-4 flex flex-col items-start gap-3 text-sm text-neutral-600">
-              {section.items.map(item => <button key={item.name} onClick={() => openDetail(item.name)} className="text-left hover:text-black">{item.name}</button>)}
-            </div>
-          </div>
-        ))}</footer><div className="mt-12 flex flex-col justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-600 sm:flex-row"><span>© 2026 TaskFlow. All rights reserved.</span><span><Link href="/privacy" className="hover:text-slate-600 transition-colors">Privacy</Link> &nbsp;&nbsp; <Link href="/terms" className="hover:text-slate-600 transition-colors">Terms</Link></span></div></div></section>
-      </main>}
+      </main>
+      <MarketingFooter />
     </div>
   )
 }

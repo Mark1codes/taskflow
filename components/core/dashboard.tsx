@@ -26,6 +26,7 @@ interface Task {
 }
 
 interface DashboardProps {
+  previewDate?: Date
   tasks: Task[]
   isLoading?: boolean
   avatar?: string
@@ -61,10 +62,11 @@ function TaskRowsSkeleton() {
   )
 }
 
-export function Dashboard({tasks, name, avatar, isLoading, onOpen, onAdd, onUpdate}: DashboardProps) {
+export function Dashboard({previewDate, tasks, name, avatar, isLoading, onOpen, onAdd, onUpdate}: DashboardProps) {
   const [pending,setPending] = useState<Task | null>(null)
   const loading = isLoading && tasks.length === 0
-  const now = new Date()
+  const now = previewDate ?? new Date()
+  const Heading = previewDate ? "p" : "h1"
   const today = localKey(now)
   const scheduled = tasks.filter(t=>dayKey(t.due_date)===today)
   const finished = (t:Task) => t.status==="completed"
@@ -137,7 +139,7 @@ export function Dashboard({tasks, name, avatar, isLoading, onOpen, onAdd, onUpda
       <div className="studio-wrap" aria-busy={loading}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1>Good {now.getHours()<12 ? "morning" : now.getHours()<18 ? "afternoon" : "evening"}{name.trim() && ", "+name.trim().split(/\s+/)[0]}.</h1>
+            <Heading className={previewDate ? "preview-title" : undefined}>Good {now.getHours()<12 ? "morning" : now.getHours()<18 ? "afternoon" : "evening"}{name.trim() && ", "+name.trim().split(/\s+/)[0]}.</Heading>
             <p className="studio-date mt-2 text-base font-normal tracking-tight text-muted-foreground sm:text-lg">{now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})}</p>
           </div>
           <Button onClick={onAdd} className="gap-2 px-5"><Plus size={16}/>Add task</Button>

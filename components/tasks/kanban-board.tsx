@@ -64,7 +64,7 @@ export function KanbanBoard({ tasks, onUpdateTask, onStartFocus, user, onAdd, re
       <div className="studio-wrap">
         <header className="flex items-center justify-between gap-3">
           <div>
-            <h1>Board</h1>
+            {readOnly ? <p className="preview-title">Board</p> : <h1>Board</h1>}
             <p className="mt-1 text-sm text-muted-foreground">{filtered.length === tasks.length ? tasks.length : filtered.length + " of " + tasks.length} {tasks.length === 1 ? "task" : "tasks"}</p>
           </div>
           <Button onClick={onAdd} disabled={readOnly} className="gap-2 bg-foreground text-background hover:bg-foreground/85"><Plus size={16}/>Add task</Button>

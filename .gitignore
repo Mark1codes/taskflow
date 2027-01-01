@@ -33,6 +33,10 @@ next-env.d.ts
 # roadmaps
 NOTIFICATIONS_ROADMAP.md
 
+# Cloudflare Workers and OpenNext
+.open-next/
+.wrangler/
+
 # local generated files and sql scripts
 state_management_guide.md
 add_completion_reply.sql
@@ -41,3 +45,5 @@ supabase/migrations/*
 !supabase/migrations/20261228000100_ai_usage.sql
 !supabase/migrations/20261228000200_task_workflows.sql
 !supabase/migrations/20261228000300_assistant_credits.sql
+
+

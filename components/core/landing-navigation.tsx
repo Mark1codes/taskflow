@@ -1,11 +1,15 @@
 "use client"
 
+import { BrandLogo } from "@/components/layout/brand-logo"
+import { Button } from "@/components/ui/button"
+import Link from "next/link"
+import { topics, type TopicName } from "@/lib/seo"
 import { useEffect, useRef, useState } from "react"
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CheckSquare, ChevronDown, CircleCheck, Clock, History, Kanban, Layers3, Pencil, Settings2, Users } from "lucide-react"
+import { Menu, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CheckSquare, ChevronDown, CircleCheck, Clock, History, Kanban, Layers3, Pencil, Settings2, Users } from "lucide-react"
 import { AssistantMascot } from "../ai/assistant-mascot"
 
 type Topic = {
-  name: string
+  name: TopicName
   summary: string
   icon: typeof Users | typeof AssistantMascot
   title: string
@@ -114,7 +118,7 @@ export const sections: { label: string; items: Topic[] }[] = [
   ] },
 ]
 
-type OpenTopic = (name: string) => void
+type OpenTopic = () => void
 
 function Example({ topic }: { topic: Topic }) {
   if (topic.name === "AI assistant") return <>
@@ -152,13 +156,13 @@ function MenuLinks({ items, open }: { items: Topic[]; open: OpenTopic }) {
   return <div className="grid gap-2 lg:grid-cols-[1.05fr_1fr]">
     <div className="space-y-1">
       {items.map(({name, summary, icon: Icon}, index) => (
-        <button key={name} onFocus={() => setActive(index)} onMouseEnter={() => setActive(index)} onClick={() => open(name)}
+        <Link key={name} href={topics[name][0]} onFocus={() => setActive(index)} onMouseEnter={() => setActive(index)} onClick={open}
           className={"flex w-full items-center gap-3 rounded-lg px-3 py-4 text-left transition-colors hover:bg-neutral-100 " + (active === index ? "lg:bg-neutral-100" : "")}>
           <Icon size={name === "AI assistant" ? 25 : 19} className="shrink-0 text-neutral-800"/>
           <span className="flex-1"><span className="block text-sm font-medium text-neutral-950">{name}</span>
             <span className="mt-1 block text-xs leading-5 text-neutral-500">{summary}</span></span>
           <ArrowUpRight size={15} className={active === index ? "text-neutral-800" : "text-neutral-300"}/>
-        </button>
+        </Link>
       ))}
     </div>
     <div aria-hidden="true" className="relative hidden overflow-hidden rounded-lg bg-[#eeeae3] lg:block">
@@ -172,7 +176,7 @@ function MenuLinks({ items, open }: { items: Topic[]; open: OpenTopic }) {
   </div>
 }
 
-export function LandingMenus({ open }: { open: OpenTopic }) {
+function LandingMenus() {
   const [menu, setMenu] = useState<string | null>(null)
   const container = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -197,13 +201,13 @@ export function LandingMenus({ open }: { open: OpenTopic }) {
         {label}<ChevronDown size={14} className={menu === label ? "rotate-180" : ""}/>
       </button>
       {menu === label && <div className="absolute left-1/2 top-full mt-3 w-[740px] -translate-x-1/2 rounded-2xl border bg-white p-3 shadow-[0_16px_54px_#1818181a]">
-        <MenuLinks items={items} open={name => { setMenu(null); open(name) }}/>
+        <MenuLinks items={items} open={() => setMenu(null)}/>
       </div>}
     </div>)}
   </div>
 }
 
-export function MobileMenus({ open }: { open: OpenTopic }) {
+function MobileMenus({ open }: { open: OpenTopic }) {
   return <div className="max-h-[calc(100dvh-68px)] divide-y overflow-y-auto border-y bg-white px-5 lg:hidden">
     {sections.map(({label, items}) => <details key={label} className="group">
       <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-sm font-medium">{label}<ChevronDown size={16} className="group-open:rotate-180"/></summary>
@@ -225,27 +229,29 @@ function Handoffs({ topic }: { topic: Topic }) {
     </div>
     <div aria-live="polite" className="flex flex-col justify-center bg-[#eeeae3] p-7 sm:p-12">
       <div className="flex items-center gap-3 text-sm"><span className="grid size-9 place-items-center rounded-full bg-white">{owners[step][0]}</span>{owners[step]}</div>
-      <p className="mt-6 text-xl leading-relaxed tracking-tight">{topic.rows[step][1]}</p>
+      <p className="mt-6 text-xl leading-relaxed tracking-tight">{topic.rows.map(([title, body], i) => (
+        <span key={title} hidden={step !== i}>{body}</span>
+      ))}</p>
     </div>
   </div>
 }
 
-export function DetailView({ name, onBack, onSignUp, open }: { name: string; onBack: () => void; onSignUp: () => void; open: OpenTopic }) {
+export function DetailView({ name }: { name: TopicName }) {
   const section = sections.find(group => group.items.some(item => item.name === name))!
   const topic = section.items.find(item => item.name === name)!
   const resource = section.label === "Resources"
   const product = section.label === "Product"
   const intro = <>
+    <p className="mb-4 text-sm font-medium text-neutral-600">{section.label} / {topic.name}</p>
     <h1 className="max-w-3xl text-balance text-4xl font-semibold leading-[1.04] tracking-[-.055em] sm:text-6xl">{topic.title}</h1>
     <p className="mt-5 max-w-xl text-base leading-7 text-neutral-600">{topic.intro}</p>
   </>
   return <main className="mx-auto min-h-screen max-w-7xl px-5 pb-24 pt-7 sm:px-8">
     <div className="mb-12 flex flex-wrap items-center justify-between gap-5 border-b pb-5 text-sm sm:mb-16">
-      <button onClick={onBack} className="flex items-center gap-2 text-neutral-600 hover:text-black"><ArrowLeft size={15}/>Back to home</button>
+      <Link href="/" className="flex items-center gap-2 text-neutral-600 hover:text-black"><ArrowLeft size={15}/>Back to home</Link>
       <div className="flex flex-wrap gap-x-5 gap-y-2">
-        {section.items.map(item => <button key={item.name} aria-current={name === item.name ? "page" : undefined}
-          className="flex items-center gap-2 text-neutral-500 hover:text-black aria-[current=page]:font-medium aria-[current=page]:text-black"
-          onClick={() => open(item.name)}>{name === item.name && <span className="size-2 rounded-full bg-[#ff601f]"/>}{item.name}</button>)}
+        {section.items.map(item => <Link href={topics[item.name][0]} key={item.name} aria-current={name === item.name ? "page" : undefined}
+          className="flex items-center gap-2 text-neutral-500 hover:text-black aria-[current=page]:font-medium aria-[current=page]:text-black">{name === item.name && <span className="size-2 rounded-full bg-[#ff601f]"/>}{item.name}</Link>)}
       </div>
     </div>
     {resource ? <article className="mx-auto max-w-5xl">
@@ -273,6 +279,34 @@ export function DetailView({ name, onBack, onSignUp, open }: { name: string; onB
         </div>)}
       </div>
     </> : <>{intro}<Handoffs key={name} topic={topic}/></>}
-    <button onClick={onSignUp} className="mt-10 inline-flex items-center gap-3 rounded-md bg-neutral-900 px-5 py-3 text-sm font-medium text-white hover:bg-black">Create workspace <ArrowRight size={16}/></button>
+    <Link href="/signup" className="mt-10 inline-flex items-center gap-3 rounded-md bg-neutral-900 px-5 py-3 text-sm font-medium text-white hover:bg-black">Create workspace <ArrowRight size={16}/></Link>
   </main>
+}
+
+
+export function MarketingNav() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  return (
+    <nav className="sticky top-0 z-50 bg-slate-50/95 backdrop-blur-xl">
+        <div className="relative mx-auto flex h-[68px] max-w-7xl items-center justify-between px-5 sm:px-8">
+          <Link href="/" aria-label="TaskFlow home"><BrandLogo className="w-[108px] shrink-0 sm:w-[132px]" /></Link>
+          <LandingMenus/>
+          <div className="flex items-center gap-2"><Button variant="outline" asChild className="hidden h-9 rounded-md border-slate-300 px-4 text-sm font-medium text-slate-900 shadow-none sm:inline-flex"><Link href="/login">Sign in</Link></Button><Button asChild className="max-[369px]:hidden h-9 rounded-md bg-blue-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-700"><Link href="/signup">Create workspace</Link></Button><button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-expanded={mobileMenuOpen} aria-label="Toggle navigation" className="ml-1 rounded-md p-2 text-slate-500 lg:hidden"><Menu className="h-5 w-5" /></button></div>
+        </div>
+        {mobileMenuOpen && <MobileMenus open={() => setMobileMenuOpen(false)}/>}
+      </nav>
+  )
+}
+
+export function MarketingFooter() {
+  return (
+    <section id="footer" className="border-t bg-slate-50 text-slate-950"><div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24"><div data-reveal="" className="flex flex-col justify-between gap-10 border-b border-slate-200 pb-16 sm:flex-row sm:items-end"><div><h2 className="text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Ready to get started?</h2><p className="mt-4 max-w-sm text-base leading-7 text-slate-600">Create your workspace and start getting things done.</p></div><Button asChild className="h-12 self-start rounded-md bg-blue-600 px-7 text-base text-white hover:bg-blue-700 sm:self-auto"><Link href="/signup">Create workspace <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></div><footer data-reveal="" data-delay="80" className="grid gap-10 pt-12 sm:grid-cols-[1.5fr_1fr_1fr_1fr]"><div><BrandLogo className="w-[150px]"  /><p className="mt-5 max-w-xs text-sm leading-6 text-slate-500">The modern task management platform for productive teams.</p></div>{sections.map(section => (
+          <div key={section.label}>
+            <p className="text-sm font-medium">{section.label}</p>
+            <div className="mt-4 flex flex-col items-start gap-3 text-sm text-neutral-600">
+              {section.items.map(item => <Link key={item.name} href={topics[item.name][0]} className="text-left hover:text-black">{item.name}</Link>)}
+            </div>
+          </div>
+        ))}</footer><div className="mt-12 flex flex-col justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-600 sm:flex-row"><span>© 2026 TaskFlow. All rights reserved.</span><span><Link href="/privacy" className="hover:text-slate-600 transition-colors">Privacy</Link> &nbsp;&nbsp; <Link href="/terms" className="hover:text-slate-600 transition-colors">Terms</Link></span></div></div></section>
+  )
 }

@@ -26,10 +26,12 @@ export function SignUpPage({ onSignUp, onLogin, onBack }: SignUpPageProps) {
   const [showConfirm, setShowConfirm] = useState(false)
   const [acceptedPolicies, setAcceptedPolicies] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [confirmationSent, setConfirmationSent] = useState(false)
   const [error, setError] = useState("")
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setConfirmationSent(false)
     if (!acceptedPolicies) {
       setError("Please agree to the Terms of Service and Privacy Policy to continue.")
       return
@@ -53,7 +55,9 @@ export function SignUpPage({ onSignUp, onLogin, onBack }: SignUpPageProps) {
         },
       })
       if (authError) { setError(authError.message); setIsLoading(false); return }
-      if (data.user) {
+      if (data.user && !data.session) {
+        setConfirmationSent(true)
+      } else if (data.session && data.user) {
         const { error: insertError } = await supabase.from("users").insert({ id: data.user.id, full_name: formData.name })
         if (insertError && !insertError.message.includes("duplicate key")) { setError("Failed to create user profile: " + insertError.message); setIsLoading(false); return }
         onSignUp({ id: data.user.id, name: formData.name, email: data.user.email || "", avatar: data.user.user_metadata?.avatar_url || "" })
@@ -80,6 +84,7 @@ export function SignUpPage({ onSignUp, onLogin, onBack }: SignUpPageProps) {
         <div className="w-full max-w-[476px] rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
           <div className="mb-9 flex items-center justify-between"><button onClick={onBack} className="group flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-slate-950"><ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" /> Back to home</button><BrandLogo className="w-[110px]" /></div>
           <div className="mb-8"><h1 className="text-3xl font-semibold tracking-[-0.03em] text-slate-950">Create your workspace.</h1><p className="mt-3 text-sm leading-6 text-slate-500">A clear starting point for your most important work.</p></div>
+          {confirmationSent && <p role="status" className="mb-5 text-sm">Check your email to confirm your account, then sign in.</p>}
           {error && <Alert variant="destructive" className="mb-5"><AlertDescription>{error}</AlertDescription></Alert>}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2"><Label htmlFor="name" className="text-sm font-medium text-slate-800">Full name</Label><div className="relative"><User className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input id="name" type="text" placeholder="Jane Smith" value={formData.name} onChange={e => handleChange("name", e.target.value)} className={fieldClass} required /></div></div>
