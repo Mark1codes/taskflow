@@ -31,6 +31,7 @@ SECURITY_PRIORITY_FIX_ORDER.md
 next-env.d.ts
 
 # roadmaps
+/SEO_ROADMAP.md
 NOTIFICATIONS_ROADMAP.md
 
 # Cloudflare Workers and OpenNext

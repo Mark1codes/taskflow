@@ -1,5 +1,5 @@
 <p align="center">
-<img width="1920" height="912" alt="image" src="https://github.com/user-attachments/assets/0a80ae38-7791-4887-ad2f-0d96115dbda8" />
+<img width="1440" alt="TaskFlow landing page with the AI task management headline and a dashboard preview showing today's tasks and weekly progress" src="./docs/images/taskflow-landing.png" />
 </p>
 
 # TaskFlow
