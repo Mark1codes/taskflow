@@ -38,6 +38,7 @@ NOTIFICATIONS_ROADMAP.md
 .wrangler/
 
 # local generated files and sql scripts
+/TODO.md
 state_management_guide.md
 add_completion_reply.sql
 fix_assignee_visibility.sql
