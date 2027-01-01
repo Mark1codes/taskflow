@@ -1,6 +1,5 @@
 "use client"
 import { normalizeDeadline } from "@/utils/deadline"
-import { SignOutScreen } from "@/components/auth/sign-out-screen"
 
 import { useState, useEffect, useRef } from "react"
 import { Sidebar, type SidebarTheme } from "@/components/layout/sidebar"
@@ -661,7 +660,7 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
                 <div className="border-t border-slate-100 py-1">
                   <DropdownMenuItem onClick={handleLogoutClick} disabled={signOutState === "pending"} className="gap-2 text-red-500 focus:text-red-600">
                     <LogOut className="h-4 w-4" />
-                    {signOutState === "pending" ? "Signing out…" : "Sign out"}
+                    Sign out
                   </DropdownMenuItem>
                 </div>
               </DropdownMenuContent>
@@ -669,7 +668,6 @@ export function TaskManagerApp({ user: initialUser, onLogout }: TaskManagerAppPr
           </div>
         </header>
 
-        {signOutState === "pending" && <SignOutScreen />}
         {signOutState === "failed" && (
           <div role="alert" className="flex items-center justify-between gap-3 border-b bg-background px-5 py-3 text-sm">
             <span>We couldn't sign you out. Check your connection and try again.</span>

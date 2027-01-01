@@ -114,7 +114,7 @@ export function Workspace() {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY") {
         active = false
-        router.replace(event === "SIGNED_OUT" ? "/" : "/reset-password")
+        router.replace(event === "SIGNED_OUT" ? "/login" : "/reset-password")
       } else if (event === "SIGNED_IN" && user && session?.user.id !== user.id) {
         window.location.reload()
       }
